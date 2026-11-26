@@ -1,6 +1,7 @@
 // Itinerary data. Edit this file to update the site.
-// Coordinates are approximate (town / hut locations); the map draws straight
-// lines between stops, not the exact trail. Swap in real GPX tracks later.
+// Town coordinates are approximate. Hut coordinates are the ends of the days in
+// data/gpx/whr-2027-full-route.gpx, so the pins sit on the trail. The journey
+// page draws the real trail from that GPX (npm run routes).
 
 export type LatLng = [number, number];
 
@@ -11,16 +12,16 @@ export type StopKey =
 
 export const STOPS: Record<StopKey, { name: string; ll: LatLng }> = {
   kc: { name: "Kansas City", ll: [39.0997, -94.5786] },
-  gva: { name: "Geneva Airport", ll: [46.2381, 6.1089] },
+  gva: { name: "Geneva", ll: [46.2381, 6.1089] },
   servoz: { name: "Servoz", ll: [45.9306, 6.7667] },
   chamonix: { name: "Chamonix", ll: [45.9237, 6.8694] },
   lavancher: { name: "Le Lavancher", ll: [45.9645, 6.9] },
-  balme: { name: "Col de Balme", ll: [46.0283, 6.9578] },
+  balme: { name: "Col de Balme", ll: [46.0264, 6.9702] },
   champex: { name: "Champex-Lac", ll: [46.0267, 7.115] },
-  montfort: { name: "Cabane du Mont Fort", ll: [46.0969, 7.278] },
-  prafleuri: { name: "Cabane de Prafleuri", ll: [46.0967, 7.37] },
+  montfort: { name: "Cabane du Mont Fort", ll: [46.0828, 7.2798] },
+  prafleuri: { name: "Cabane de Prafleuri", ll: [46.074, 7.3793] },
   arolla: { name: "Arolla", ll: [46.0242, 7.4833] },
-  moiry: { name: "Cabane de Moiry", ll: [46.0856, 7.5917] },
+  moiry: { name: "Cabane de Moiry", ll: [46.0968, 7.5937] },
   grimentz: { name: "Grimentz", ll: [46.1833, 7.575] },
   zinal: { name: "Zinal", ll: [46.1347, 7.6275] },
   gruben: { name: "Gruben", ll: [46.2092, 7.705] },
@@ -53,6 +54,10 @@ export interface HikeDay {
   descentFt: number;
   note: string;
   stay: Lodging;
+  /** A transfer after the walk, when the night is somewhere else. */
+  after?: { mode: "bus"; to: StopKey };
+  /** A transfer before the walk, when last night was somewhere else. */
+  before?: { mode: "bus"; from: StopKey };
 }
 
 export interface TravelDay {
@@ -81,8 +86,8 @@ export const ITINERARY: ItineraryItem[] = [
   { type: "hike", id: "d4", day: 4, date: "2027-08-31", from: "montfort", to: "prafleuri", mi: 9.2, ascentFt: 3638, descentFt: 2966, note: "Dormitory. A remote high-mountain hut near the Grande Dixence dam.", stay: { name: "Cabane de Prafleuri", kind: "Mountain hut", meals: "Half board", url: "https://www.visit-grande-dixence.ch/en/sleep/prafleuri-hut-968/", status: "Booked", phone: "+41 27 328 43 43" } },
   { type: "hike", id: "d5", day: 5, date: "2027-09-01", from: "prafleuri", to: "arolla", mi: 11.3, ascentFt: 2621, descentFt: 4774, note: "Double room. A descent into the Arolla valley.", stay: { name: "Séjour Edelweiss", kind: "Guesthouse", meals: "Breakfast available", status: "Booked", phone: "+41 75 423 74 77", address: "Route de l'Evêque 5, 1986 Arolla" } },
   { type: "hike", id: "d6", day: 6, date: "2027-09-02", from: "arolla", to: "moiry", mi: 14.3, ascentFt: 7146, descentFt: 4459, note: "Dormitory. The hardest day, with the most climbing of the trip, ending beside the Moiry glacier.", stay: { name: "Cabane de Moiry", kind: "Mountain hut", meals: "Half board", url: "https://cabane-moiry.ch/", status: "Booking opens Feb 10, 2027" } },
-  { type: "hike", id: "d7", day: 7, date: "2027-09-03", from: "moiry", to: "zinal", mi: 7.4, ascentFt: 1942, descentFt: 5715, note: "A short day ending in Zinal, then a bus to Grimentz for the night.", stay: { name: "Hotel Alpina, Grimentz", kind: "Hotel", meals: "Breakfast", status: "Booked", phone: "+41 27 476 16 16", address: "Route de Roua 14, 3961 Grimentz" } },
-  { type: "hike", id: "d8", day: 8, date: "2027-09-04", from: "zinal", to: "gruben", mi: 10.6, ascentFt: 4154, descentFt: 3671, note: "Double room. Over the Forcletta pass to the quiet village of Gruben.", stay: { name: "Hotel Schwarzhorn", kind: "Hotel", meals: "Half board", url: "https://www.hotelschwarzhorn.ch/en/", status: "Booked", phone: "+41 27 932 14 14", address: "3946 Gruben VS" } },
+  { type: "hike", id: "d7", day: 7, date: "2027-09-03", from: "moiry", to: "zinal", mi: 7.4, ascentFt: 1942, descentFt: 5715, note: "A short day ending in Zinal, then a bus to Grimentz for the night.", after: { mode: "bus", to: "grimentz" }, stay: { name: "Hotel Alpina, Grimentz", kind: "Hotel", meals: "Breakfast", status: "Booked", phone: "+41 27 476 16 16", address: "Route de Roua 14, 3961 Grimentz" } },
+  { type: "hike", id: "d8", day: 8, date: "2027-09-04", from: "zinal", to: "gruben", mi: 10.6, ascentFt: 4154, descentFt: 3671, note: "Double room. A morning bus back to Zinal, then over the Forcletta pass to the quiet village of Gruben.", before: { mode: "bus", from: "grimentz" }, stay: { name: "Hotel Schwarzhorn", kind: "Hotel", meals: "Half board", url: "https://www.hotelschwarzhorn.ch/en/", status: "Booked", phone: "+41 27 932 14 14", address: "3946 Gruben VS" } },
   { type: "hike", id: "d9", day: 9, date: "2027-09-05", from: "gruben", to: "niklaus", mi: 10.5, ascentFt: 3720, descentFt: 6001, note: "Double room. A long descent into the Mattertal valley.", stay: { name: "Hotel La Reserve", kind: "Hotel", meals: "Breakfast", status: "Booked", phone: "+41 27 955 22 55", address: "Hauptstrasse, 3924 St. Niklaus" } },
   { type: "hike", id: "d10", day: 10, date: "2027-09-06", from: "niklaus", to: "zermatt", mi: 12.2, ascentFt: 2546, descentFt: 968, note: "Double room. Finish day, with the Matterhorn in view.", stay: { name: "Unique Hotel Post", kind: "Hotel", meals: "Breakfast", status: "Booked", phone: "+41 27 967 19 31", address: "Bahnhofstrasse 41, 3920 Zermatt" } },
   { type: "travel", id: "t-0907", date: "2027-09-07", icon: "🚆", title: "Zermatt → Zurich", detail: "Train out of the mountains.", from: "zermatt", to: "zurich", mapped: true, stay: { name: "Easy Hotel, Zurich", status: "Still booking" } },

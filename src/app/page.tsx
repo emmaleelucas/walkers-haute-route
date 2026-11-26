@@ -1,3 +1,4 @@
+import Link from "next/link";
 import Itinerary from "@/components/Itinerary";
 import { HIKE_DAYS } from "@/data/trip";
 import { ftToM, miToKm, n0, n1 } from "@/lib/units";
@@ -28,6 +29,9 @@ export default function Home() {
             </div>
           ))}
         </div>
+        <Link href="/journey" className="mt-6 inline-block rounded-full bg-white px-4 py-2 text-sm font-medium text-[#264d3a] shadow-sm hover:bg-white/90">
+          Scroll the whole journey →
+        </Link>
       </header>
       <main className="mx-auto max-w-3xl px-4 pb-16 pt-0">
         <div className="pt-6">

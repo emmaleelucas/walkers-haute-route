@@ -7,3 +7,70 @@
 body {
   font-family: var(--font-sans);
 }
+
+/* Journey map place pins: a dot and a small pill, faded in as the story reaches them. */
+.jm-pin {
+  pointer-events: none;
+}
+.jm-pin-in {
+  position: absolute;
+  left: -5px;
+  top: 0;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.5s;
+}
+.jm-pin.is-on .jm-pin-in {
+  opacity: 1;
+}
+.jm-pin-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: #fff;
+  border: 2px solid #2f6b4f;
+}
+.jm-pin-label {
+  font: 500 12px/1 var(--font-sans);
+  color: #1c1917;
+  background: rgb(255 255 255 / 0.92);
+  border: 1px solid rgb(0 0 0 / 0.08);
+  border-radius: 999px;
+  padding: 4px 8px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+}
+.jm-pin.is-now .jm-pin-dot {
+  border-color: #c9622f;
+  background: #c9622f;
+}
+.jm-pin.is-now .jm-pin-label {
+  background: #c9622f;
+  color: #fff;
+  border-color: #c9622f;
+}
+@media (prefers-reduced-motion: reduce) {
+  .jm-pin-in {
+    transition: none;
+  }
+}
+
+/* Hover label on journey map lines */
+.jm-tip {
+  pointer-events: none;
+  max-width: none !important;
+}
+.jm-tip .mapboxgl-popup-content {
+  padding: 4px 8px;
+  border-radius: 8px;
+  white-space: nowrap;
+  font: 500 12px/1.3 var(--font-sans, system-ui, sans-serif);
+  color: #27272a;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.15);
+}
+.jm-tip .mapboxgl-popup-tip {
+  display: none;
+}
