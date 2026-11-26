@@ -48,6 +48,9 @@ function slice(line: LngLat[], cum: number[], t: number): { part: LngLat[]; head
   return { part: [...line.slice(0, i), head], head };
 }
 
+/** A line feature's id (its step index). Read loosely: some @types/geojson versions don't declare `id` on Mapbox features. */
+const featureId = (f: unknown) => Number((f as { id?: unknown } | undefined)?.id);
+
 function bboxOf(points: LngLat[]): [LngLat, LngLat] {
   let [w, s, e, n] = [180, 90, -180, -90];
   for (const [x, y] of points) {
@@ -213,7 +216,7 @@ export default function JourneyMap({
       if (id != null) map.setFeatureState({ source: "jm-lines", id }, { hover: true });
     };
     map.on("mousemove", "jm-hit", (e) => {
-      const id = Number(e.features?.[0]?.id);
+      const id = featureId(e.features?.[0]);
       if (Number.isNaN(id)) return;
       if (id !== hovered) setHover(id);
       const s = steps[id];
@@ -227,7 +230,7 @@ export default function JourneyMap({
     });
     map.on("click", "jm-hit", (e) => {
       // Of the lines under the pointer, prefer the one nearest in the trip to where you are now.
-      const ids = [...new Set((e.features ?? []).map((f) => Number(f.id)).filter((n) => !Number.isNaN(n)))];
+      const ids = [...new Set((e.features ?? []).map(featureId).filter((n) => !Number.isNaN(n)))];
       if (!ids.length) return;
       const now = store.get().active ?? 0;
       const id = ids.reduce((a, b) => (Math.abs(b - now) < Math.abs(a - now) ? b : a));
