@@ -3,12 +3,9 @@
 Family itinerary site for the Chamonix → Zermatt hike (Aug 24 – Sep 8, 2027).
 Next.js 16 (App Router) + TypeScript + Tailwind v4.
 
-Two pages:
-
-| Route | What it is |
-| --- | --- |
-| `/` | The itinerary: day-by-day list, stays and a Leaflet overview map. |
-| `/journey` | A scrolling journey: a sticky Mapbox map follows the step you're reading (flights, buses, the train, each trail day and each night). |
+The site is one page, `/`: a scrolling journey where a sticky Mapbox map follows
+the step you're reading (flights, buses, the train, each trail day and each night).
+The old `/journey` address redirects there (`next.config.ts`).
 
 ## Develop
 
@@ -32,7 +29,7 @@ Other useful commands: `npm run lint`, `npx tsc --noEmit`, `npm run build`, `npm
 ## Update the itinerary
 
 Everything lives in `src/data/trip.ts`: stops, dates, daily distance and elevation
-(miles and feet), lodging, and booking status. Both pages read from it.
+(miles and feet), lodging, and booking status. The page reads from it.
 
 - `STOPS` holds each place's `[lat, lng]`. Hut coordinates are snapped to where the
   GPX day ends, so the trail lines meet the pins.
@@ -72,13 +69,13 @@ Anything without a generated route is drawn straight (flights are great-circle a
 
 ## How the journey page works
 
-Files: `src/app/journey/page.tsx` (server-rendered timeline), `src/lib/journey.ts`
+Files: `src/app/page.tsx` (server-rendered timeline), `src/lib/journey.ts`
 (builds the steps), and `src/components/journey/` (map and scroll logic).
 
 - **Steps.** `src/lib/journey.ts` turns `ITINERARY` into steps of kind flight, arrive,
   bus, train, walk or night. Getting there is simplified on this page: land in
-  Geneva, take the bus to Chamonix, and one card covers every night until Day 1. (The
-  homepage still lists the booked Servoz and Le Lavancher stays.)
+  Geneva, take the bus to Chamonix, and one card covers every night until Day 1.
+  (`trip.ts` still holds the booked Servoz and Le Lavancher stays; the page skips them.)
 - **Scroll → map.** Each step row has `data-step`. `JourneyScroll` finds the row under
   a reading line (55% down the screen on desktop; just under the map on a phone) and
   pushes `{ active, progress }` into a tiny store, so the map updates without
@@ -108,8 +105,8 @@ Files: `src/app/journey/page.tsx` (server-rendered timeline), `src/lib/journey.t
 - The site is marked `noindex`, but anyone with the link can view it.
 - Confirmation numbers, prices and payment details are intentionally not in this repo.
 - Units on the journey page are miles and feet only.
-- The homepage map (`src/components/RouteMap.tsx`, Leaflet) still draws straight
-  lines between stops; it doesn't use `routes.json` yet.
+- Some `trip.ts` fields (`detail`, `note`, `phone`, `address`, `mapped`) were used by the
+  old itinerary homepage, which has been removed. The page doesn't show them yet.
 - `AGENTS.md` is written by `next dev`. This Next.js version differs from older
   ones; read `node_modules/next/dist/docs/` before changing framework code.
 - If styles stop updating in dev (Turbopack's cache), stop the server and delete `.next/`.

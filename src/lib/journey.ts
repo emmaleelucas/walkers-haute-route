@@ -2,13 +2,14 @@ import routesFile from "@/data/generated/routes.json";
 import { ITINERARY, STOPS, type HikeDay, type Lodging, type StopKey } from "@/data/trip";
 import { n0, n1 } from "@/lib/units";
 
-// The whole trip as small steps for the scrolling journey page: every flight,
-// bus and train, each trail day, and each night. Built from ITINERARY, so
-// editing src/data/trip.ts updates this page too.
+// The whole trip as small steps for the scrolling journey (the site's only page):
+// every flight, bus and train, each trail day, and each night. Built from
+// ITINERARY, so editing src/data/trip.ts updates the page.
 //
-// Getting there is simplified on this page: land in Geneva, take the bus
-// straight to the first trail day's start, and stay there every night until
-// Day 1. (The homepage still lists the booked stays for those nights.)
+// Getting there is simplified: land in Geneva, take the bus straight to the
+// first trail day's start, and stay there every night until Day 1. (trip.ts
+// still has the booked Servoz and Le Lavancher stays for those nights; the
+// page skips them.)
 //
 // Roads, the train and (once there are GPX files in data/gpx) the trail days
 // follow real geometry from src/data/generated/routes.json; run `npm run
