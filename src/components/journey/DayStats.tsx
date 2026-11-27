@@ -69,15 +69,15 @@ function Profile({ points, high }: { points: [number, number][]; high?: Stats["h
           style={{ clipPath: "inset(-10% calc((1 - var(--p, 0)) * 100%) -10% -10%)" }}
           aria-hidden
         >
-          <path d={area} fill="#c9622f" opacity={0.18} />
-          <path d={line} fill="none" stroke="#c9622f" strokeWidth={2.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+          <path d={area} fill="#3f7a4f" opacity={0.18} />
+          <path d={line} fill="none" stroke="#3f7a4f" strokeWidth={2.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
         </svg>
         <span
           aria-hidden
-          className="absolute inset-y-0 hidden w-px bg-[#c9622f]/50 group-data-[current]:block"
+          className="absolute inset-y-0 hidden w-px bg-[#3f7a4f]/50 group-data-[current]:block"
           style={{ left: "calc(var(--p, 0) * 100%)" }}
         />
-        <span className="absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#c9622f] ring-2 ring-[#f6f3ec]" style={{ left: `${tx}%`, top: `${ty}%` }} aria-hidden />
+        <span className="absolute size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#3f7a4f] ring-2 ring-[#f6f3ec]" style={{ left: `${tx}%`, top: `${ty}%` }} aria-hidden />
         {high?.name && (
           <span
             className={`absolute -translate-y-[calc(100%+0.4rem)] text-xs font-medium whitespace-nowrap text-stone-600 ${tx > 70 ? "-translate-x-full" : tx < 30 ? "" : "-translate-x-1/2"}`}

@@ -2,11 +2,12 @@
 
 import "mapbox-gl/dist/mapbox-gl.css";
 import mapboxgl, { type GeoJSONSource, type Map as MapboxMap, type Marker } from "mapbox-gl";
-import { Backpack, BedDouble, Bus, Footprints, Plane, PlaneLanding, TrainFront } from "lucide-react";
+import { Backpack, BedDouble, Bus, Footprints, Plane, PlaneLanding, TrainFrontTunnel } from "lucide-react";
 import { createElement, useEffect, useRef, useState } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { StopKey } from "@/data/trip";
 import { AIRPORTS, type LngLat } from "@/lib/journey";
+import { KIND_COLOR, MODE_COLORS } from "./colors";
 import { MAPBOX_TOKEN } from "./config";
 import type { ClientStep, JourneyStore } from "./store";
 
@@ -23,10 +24,12 @@ import type { ClientStep, JourneyStore } from "./store";
 // the route back up at the next step, or when you press "Back to route" or
 // click a line, which jumps the page to the start of that segment.
 
-const ACCENT = "#c9622f";
-const DONE = "#52525b";
-// Routes still to come look like the ones behind you, so every line is easy to see and click.
-const FUTURE = DONE;
+const LEGEND = [
+  { label: "Hike", color: MODE_COLORS.walk, dash: false },
+  { label: "Train / Bus", color: MODE_COLORS.ground, dash: true },
+  { label: "Flight", color: MODE_COLORS.flight, dash: true },
+  { label: "Stay", color: MODE_COLORS.stay, dot: true },
+];
 const HIT_WIDTH = 16;
 
 /** Cumulative lengths so a 0–1 progress can be turned into a point and a partial line. */
@@ -55,13 +58,13 @@ const KIND_ICONS: Record<ClientStep["kind"], typeof Plane> = {
   flight: Plane,
   arrive: PlaneLanding,
   bus: Bus,
-  train: TrainFront,
+  train: TrainFrontTunnel,
   prep: Backpack,
   walk: Footprints,
   night: BedDouble,
 };
 const kindSvg = Object.fromEntries(
-  Object.entries(KIND_ICONS).map(([k, Icon]) => [k, renderToStaticMarkup(createElement(Icon, { size: 15, strokeWidth: 2.25 }))]),
+  Object.entries(KIND_ICONS).map(([k, Icon]) => [k, renderToStaticMarkup(createElement(Icon, { size: 11, strokeWidth: 2.5 }))]),
 ) as Record<ClientStep["kind"], string>;
 
 /** A line feature's id (its step index). Read loosely: some @types/geojson versions don't declare `id` on Mapbox features. */
@@ -89,7 +92,7 @@ export default function JourneyMap({
   onJump,
 }: {
   steps: ClientStep[];
-  places: Record<string, { name: string; ll: LngLat }>;
+  places: Record<string, { name: string; ll: LngLat; stay?: boolean }>;
   store: JourneyStore;
   onReady?: () => void;
   /** Someone clicked a line: show the start of step `index`. */
@@ -146,13 +149,35 @@ export default function JourneyMap({
     let headKind: string | undefined;
     const showHead = (at: LngLat | undefined, kind?: ClientStep["kind"]) => {
       if (!at || !kind) return void headMarker.remove();
-      if (kind !== headKind) headEl.innerHTML = kindSvg[(headKind = kind)];
+      if (kind !== headKind) {
+        headEl.innerHTML = kindSvg[(headKind = kind)];
+        headEl.style.background = KIND_COLOR[kind];
+        if (map.getLayer("jm-progress")) map.setPaintProperty("jm-progress", "line-color", KIND_COLOR[kind]);
+      }
       headMarker.setLngLat(at);
       if (!headMarker.getElement().isConnected) headMarker.addTo(map);
     };
     let ready = false;
     /** False once you've moved the map yourself: then scrolling doesn't move the camera. */
     let follow = true;
+
+    /**
+     * Click a place: jump to your night there, else another step at that place, the one nearest where you are now.
+     * The current segment is skipped, so clicking either end of it moves you on (or back) instead of nowhere; without a
+     * night there, only neighbouring steps count, so Kansas City on the flight out doesn't leap to the flight home.
+     */
+    const jumpToPlace = (key: string) => {
+      const at = steps.flatMap((s, i) => (s.pins.includes(key as StopKey) ? [i] : []));
+      if (!at.length) return;
+      const now = store.get().active ?? 0;
+      const others = at.filter((i) => i !== now && (steps[i].kind === "night" || Math.abs(i - now) <= 2));
+      const nights = others.filter((i) => steps[i].kind === "night");
+      const pool = steps[now]?.kind === "night" && at.includes(now) ? [now] : nights.length ? nights : others.length ? others : at;
+      const id = pool.reduce((a, b) => (Math.abs(b - now) < Math.abs(a - now) ? b : a));
+      follow = true;
+      setMoved(false);
+      onJump?.(id);
+    };
 
     map.on("style.load", () => {
       map.setFog({ color: "#ffffff", "high-color": "#e4e4e7", "space-color": "#f4f4f5", "horizon-blend": 0.06, "star-intensity": 0 });
@@ -178,12 +203,9 @@ export default function JourneyMap({
           filter: ["in", ["get", "kind"], ["literal", kinds]],
           layout: { "line-cap": "round", "line-join": "round" },
           paint: {
-            "line-color": hover(
-              "#27272a",
-              ["match", ["coalesce", ["feature-state", "s"], "future"], "done", DONE, "current", ACCENT, FUTURE],
-            ) as unknown as string,
-            "line-width": hover(width + 1.5, width) as unknown as number,
-            "line-opacity": hover(0.9, state(0.6, 0.8, 0.6)) as unknown as number,
+            "line-color": KIND_COLOR[kinds[0] as ClientStep["kind"]],
+            "line-width": hover(width + 1.5, state(width, width + 0.6, width)) as unknown as number,
+            "line-opacity": hover(1, state(0.55, 0.95, 0.55)) as unknown as number,
             ...(dash ? { "line-dasharray": dash } : {}),
           },
         });
@@ -208,15 +230,20 @@ export default function JourneyMap({
         source: "jm-progress",
         slot: "top",
         layout: { "line-cap": "round", "line-join": "round" },
-        paint: { "line-color": ACCENT, "line-width": 4 },
+        paint: { "line-color": headKind ? KIND_COLOR[headKind as ClientStep["kind"]] : MODE_COLORS.walk, "line-width": 4 },
       });
       map.addSource("jm-head", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
 
       for (const [key, p] of Object.entries(places)) {
         const el = document.createElement("div");
-        el.className = "jm-pin";
+        el.className = p.stay ? "jm-pin is-stay" : "jm-pin";
+        el.style.setProperty("--stay", MODE_COLORS.stay);
         el.innerHTML = `<div class="jm-pin-in"><span class="jm-pin-dot"></span><span class="jm-pin-label"></span></div>`;
         el.querySelector(".jm-pin-label")!.textContent = p.name.replace(/^(Cabane|Refuge) (du |de |de la )?/, "");
+        el.querySelector(".jm-pin-in")!.addEventListener("click", (e) => {
+          e.stopPropagation();
+          jumpToPlace(key);
+        });
         pins.set(key, new mapboxgl.Marker({ element: el, anchor: "top-left" }).setLngLat(p.ll).addTo(map));
       }
     });
@@ -311,8 +338,7 @@ export default function JourneyMap({
         map.setFeatureState({ source: "jm-lines", id: i }, { s: active == null ? "done" : i < active ? "done" : i === active ? "current" : "future" });
       });
 
-      // Pins: places reached so far. Zoomed out (overview, flights), only airports, so the Alps don't pile up.
-      const seen = new Set<string>(steps.slice(0, (active ?? steps.length - 1) + 1).flatMap((s) => s.pins));
+      // Pins: every place on the trip, behind you and ahead. Zoomed out (overview, flights), only airports, so the Alps don't pile up.
       const wide = active == null || step?.kind === "flight";
       const now = new Set<string>(step?.pins ?? []);
       for (const [key, m] of pins) {
@@ -320,8 +346,9 @@ export default function JourneyMap({
         // Geneva and Zurich overlap at world zoom: the overview pins the way out, each flight its own airports.
         const fits = wide ? airport && (step ? now.has(key) : key !== "zurich") : !airport || now.has(key);
         const el = m.getElement();
-        el.classList.toggle("is-on", (active == null || seen.has(key)) && fits);
+        el.classList.toggle("is-on", fits);
         el.classList.toggle("is-now", now.has(key));
+        if (step) el.style.setProperty("--now", KIND_COLOR[step.kind]);
       }
 
       // Camera, unless you're looking around yourself.
@@ -353,11 +380,25 @@ export default function JourneyMap({
         <button
           type="button"
           onClick={() => recenter.current()}
-          className="absolute top-2.5 left-2.5 z-10 rounded-full border border-stone-200 bg-white/95 px-3 py-1.5 text-xs font-medium text-stone-700 shadow-sm backdrop-blur hover:bg-white"
+          className="absolute top-12 left-2.5 z-10 rounded-full border border-stone-200 bg-white/95 px-3 py-1.5 text-xs font-medium text-stone-700 shadow-sm backdrop-blur hover:bg-white"
         >
           Back to route
         </button>
       )}
+      <ul className="pointer-events-none absolute top-2.5 left-2.5 z-10 flex max-w-[calc(100%-4rem)] flex-wrap gap-x-3 gap-y-1 rounded-lg border border-stone-200 bg-white/90 px-2.5 py-1.5 text-[11px] font-medium text-stone-600 shadow-sm backdrop-blur">
+        {LEGEND.map((m) => (
+          <li key={m.label} className="flex items-center gap-1.5">
+            <svg width="18" height="10" aria-hidden="true">
+              {"dot" in m ? (
+                <circle cx="9" cy="5" r="3.5" fill="#fff" stroke={m.color} strokeWidth="2" />
+              ) : (
+                <line x1="2" y1="5" x2="16" y2="5" stroke={m.color} strokeWidth="2.5" strokeLinecap="round" strokeDasharray={m.dash ? "3 3" : undefined} />
+              )}
+            </svg>
+            {m.label}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

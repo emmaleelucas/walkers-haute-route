@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { LngLat } from "@/lib/journey";
+import { KIND_COLOR } from "./colors";
 import { hasMapboxToken } from "./config";
 import { StepIcon } from "./StepIcon";
 import { createJourneyStore, type ClientStep } from "./store";
@@ -25,7 +26,7 @@ export function JourneyScroll({
   children,
 }: {
   steps: ClientStep[];
-  places: Record<string, { name: string; ll: LngLat }>;
+  places: Record<string, { name: string; ll: LngLat; stay?: boolean }>;
   children: React.ReactNode;
 }) {
   const [store] = useState(createJourneyStore);
@@ -126,7 +127,7 @@ export function JourneyScroll({
                 <p className="text-sm text-stone-500">Kansas City → the Alps → Kansas City · scroll to start</p>
               )}
               <div className={`mt-2.5 h-1 overflow-hidden rounded-full bg-stone-200 ${step?.line ? "" : "invisible"}`}>
-                <div ref={bar} className="h-full rounded-full bg-[#c9622f]" style={{ width: 0 }} />
+                <div ref={bar} className="h-full rounded-full" style={{ width: 0, background: step ? KIND_COLOR[step.kind] : undefined }} />
               </div>
             </div>
           </div>

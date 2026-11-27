@@ -1,29 +1,27 @@
 import type { Metadata } from "next";
-import { ExternalLink, Map as MapIcon } from "lucide-react";
+import { ArrowUp, ExternalLink, Map as MapIcon } from "lucide-react";
+import { MODE_COLORS } from "@/components/journey/colors";
 import { JourneyScroll } from "@/components/journey/JourneyScroll";
 import { DayStats } from "@/components/journey/DayStats";
 import { StayInfo } from "@/components/journey/StayInfo";
 import { StepIcon } from "@/components/journey/StepIcon";
 import type { ClientStep } from "@/components/journey/store";
 import { HIKE_DAYS } from "@/data/trip";
-import { places, stepCounts, steps, type Chapter, type Step } from "@/lib/journey";
-import { formatDate, n0, n1 } from "@/lib/units";
+import { places, steps, type Chapter, type Step } from "@/lib/journey";
+import { formatDate } from "@/lib/units";
 
 export const metadata: Metadata = {
-  title: "Walker's High Route 2027",
+  title: "Walker's Haute Route 2027",
   description: "Kansas City to the Alps and back, step by step. Scroll, and the map follows.",
 };
 
 const CHAPTERS: { id: Chapter; title: string; blurb: string }[] = [
   { id: "there", title: "Getting there", blurb: "Kansas City to Chamonix" },
-  { id: "crossing", title: "Walker's High Route", blurb: `${HIKE_DAYS.length} days on foot, Chamonix to Zermatt` },
+  { id: "crossing", title: "Walker's Haute Route", blurb: `${HIKE_DAYS.length} days on foot, Chamonix to Zermatt` },
   { id: "home", title: "Getting home", blurb: "Zermatt back to Kansas City" },
 ];
 
 const clientSteps: ClientStep[] = steps.map(({ id, kind, title, meta, line, point, pins, day }) => ({ id, kind, title, meta, line, point, pins, day }));
-
-const mi = HIKE_DAYS.reduce((s, d) => s + d.mi, 0);
-const up = HIKE_DAYS.reduce((s, d) => s + d.ascentFt, 0);
 
 export default function Home() {
   const indexed = steps.map((s, i) => ({ s, i }));
@@ -36,7 +34,7 @@ export default function Home() {
           const dates = [...new Set(inChapter.map(({ s }) => s.date))];
           return (
             <section key={c.id} aria-labelledby={`ch-${c.id}`} className="mt-16 first-of-type:mt-10">
-              <p className="text-xs font-medium tracking-widest text-[#c9622f] uppercase">{c.blurb}</p>
+              <p className="text-xs font-medium tracking-widest text-[#3f7a4f] uppercase">{c.blurb}</p>
               <h2 id={`ch-${c.id}`} className="mt-1 text-3xl font-semibold tracking-tight">
                 {c.title}
               </h2>
@@ -47,7 +45,9 @@ export default function Home() {
                   <div key={date} className="mt-8">
                     <h3 className="sticky top-[44vh] z-10 -mx-1 bg-[#f6f3ec]/90 px-1 py-2 text-sm font-medium text-stone-500 backdrop-blur lg:top-0">
                       {formatDate(date)}
-                      {day && <span className="ml-2 rounded-full bg-emerald-800 px-2 py-0.5 text-xs text-white">Day {day}</span>}
+                      {day && <span className="ml-2 rounded-full px-2 py-0.5 text-xs text-white" style={{ background: MODE_COLORS.walk }}>
+                          Day {day}
+                        </span>}
                     </h3>
                     <ol>
                       {onDate.map(({ s, i }) => (
@@ -68,9 +68,14 @@ export default function Home() {
 
 function Intro() {
   return (
-    <header className="pt-10 pb-[20vh] lg:pt-16 lg:pb-[35vh]">
-      <p className="text-xs font-medium tracking-widest text-[#c9622f] uppercase">Aug 24 – Sep 8, 2027</p>
-      <h1 className="mt-2 text-4xl font-semibold tracking-tight sm:text-5xl">Walker&apos;s High Route</h1>
+    <header id="top" className="pt-10 pb-[20vh] lg:pt-16 lg:pb-[35vh]">
+      <p className="text-xs font-medium tracking-widest text-[#3f7a4f] uppercase">Aug 24 – Sep 8, 2027</p>
+      <h1 className="mt-2 text-4xl font-semibold tracking-tight sm:text-5xl">Walker&apos;s Haute Route</h1>
+      <p className="mt-4 max-w-md text-base leading-relaxed text-stone-600">
+        Walker&apos;s Haute Route is a 100–120 mile (with 40,000+ feet of elevation) thru-hike beginning in Chamonix, France, and ending in
+        Zermatt, Switzerland. Kevin and Emma plan to tackle the hike in 10 days, staying in mountain huts and hotels each night. Their full
+        itinerary is shown below.
+      </p>
     </header>
   );
 }
@@ -89,13 +94,18 @@ function StepRow({ step, index }: { step: Step; index: number }) {
         <span aria-hidden className={`absolute inset-y-0 w-px ${moving ? "bg-stone-300" : "bg-stone-200"}`} />
         <StepIcon
           kind={step.kind}
-          className={`relative mt-0.5 size-9 self-start ${travel ? "sticky top-[calc(44vh+3rem)] lg:top-[40vh]" : ""} group-data-[current]:border-[#c9622f] group-data-[current]:bg-[#c9622f] group-data-[current]:text-white`}
+          className={`relative mt-0.5 size-9 self-start ${travel ? "sticky top-[calc(44vh+3rem)] lg:top-[40vh]" : ""} group-data-[current]:border-(--mode) group-data-[current]:bg-(--mode) group-data-[current]:text-white`}
         />
       </div>
 
       {/* content */}
       <div className={`pt-1.5 pb-10 ${travel ? "sticky top-[calc(44vh+3rem)] self-start lg:top-[40vh]" : ""}`}>
-        <h4 className="font-medium text-stone-500 transition-colors group-data-[current]:text-stone-900">{step.title}</h4>
+        <h4
+          className="font-medium text-stone-500 transition-colors group-data-[current]:text-stone-900"
+          style={step.kind === "night" ? { color: MODE_COLORS.stay } : undefined}
+        >
+          {step.title}
+        </h4>
         {step.stats ? (
           <>
             <AllTrailsLink url={step.alltrails} />
@@ -150,13 +160,17 @@ function AllTrailsLink({ url }: { url?: string }) {
   );
 }
 
+/** A way back to the top, then scroll room after the last step so it can reach the reading line. */
 function Outro() {
   return (
-    <footer className="pt-10 pb-[30vh]">
-      <p className="text-3xl font-semibold tracking-tight">Home.</p>
-      <p className="mt-2 text-stone-600">
-        {HIKE_DAYS.length} days on foot, {n1(mi)} mi and {n0(up)} ft of climbing, between {stepCounts.flights} flights.
-      </p>
+    <footer className="pt-6 pb-[30vh]">
+      <a
+        href="#top"
+        className="inline-flex items-center gap-1.5 rounded-full border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-700 shadow-sm transition-colors hover:border-stone-400 hover:bg-stone-50"
+      >
+        <ArrowUp className="size-4" aria-hidden />
+        Back to start
+      </a>
     </footer>
   );
 }

@@ -228,14 +228,9 @@ function build(): Step[] {
 
 export const steps = build();
 
-/** Every place some step pins, with its coordinates. */
-export const places = Object.fromEntries(
-  [...new Set(steps.flatMap((s) => s.pins))].map((k) => [k, { name: name(k), ll: ll(k) }]),
-) as Record<StopKey, { name: string; ll: LngLat }>;
+const sleptAt = new Set(steps.filter((s) => s.kind === "night").flatMap((s) => s.pins));
 
-export const stepCounts = {
-  flights: steps.filter((s) => s.kind === "flight").length,
-  buses: steps.filter((s) => s.kind === "bus").length,
-  trains: steps.filter((s) => s.kind === "train").length,
-  nights: steps.filter((s) => s.kind === "night").reduce((n, s) => n + (s.nights?.count ?? 1), 0),
-};
+/** Every place some step pins, with its coordinates, and whether you spend a night there. */
+export const places = Object.fromEntries(
+  [...new Set(steps.flatMap((s) => s.pins))].map((k) => [k, { name: name(k), ll: ll(k), stay: sleptAt.has(k) }]),
+) as Record<StopKey, { name: string; ll: LngLat; stay: boolean }>;

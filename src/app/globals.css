@@ -8,7 +8,7 @@ body {
   font-family: var(--font-sans);
 }
 
-/* Journey map place pins: a dot and a small pill, faded in as the story reaches them. */
+/* Journey map place pins: a dot and a small pill for every place on the trip; click one to jump there. */
 .jm-pin {
   pointer-events: none;
 }
@@ -19,13 +19,19 @@ body {
   transform: translateY(-50%);
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 8px;
   white-space: nowrap;
   opacity: 0;
   transition: opacity 0.5s;
 }
 .jm-pin.is-on .jm-pin-in {
   opacity: 1;
+  /* Visible pins are clickable: they jump the page to that place. */
+  pointer-events: auto;
+  cursor: pointer;
+}
+.jm-pin.is-on .jm-pin-in:hover .jm-pin-label {
+  border-color: rgb(0 0 0 / 0.25);
 }
 .jm-pin-dot {
   width: 10px;
@@ -43,14 +49,15 @@ body {
   padding: 4px 8px;
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
 }
+/* The current step's pins take its travel colour (--now, set from the map). */
 .jm-pin.is-now .jm-pin-dot {
-  border-color: #c9622f;
-  background: #c9622f;
+  border-color: var(--now, #3f7a4f);
+  background: var(--now, #3f7a4f);
 }
 .jm-pin.is-now .jm-pin-label {
-  background: #c9622f;
+  background: var(--now, #3f7a4f);
   color: #fff;
-  border-color: #c9622f;
+  border-color: var(--now, #3f7a4f);
 }
 @media (prefers-reduced-motion: reduce) {
   .jm-pin-in {
@@ -58,17 +65,17 @@ body {
   }
 }
 
-/* Journey map moving dot, showing how you're travelling (plane, bus, train, boots, bed). */
+/* Journey map moving dot, showing how you're travelling (plane, bus, train, boots, bed). Small, so it doesn't cover the pin labels. */
 .jm-head {
   pointer-events: none;
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 20px;
+  height: 20px;
   border-radius: 999px;
-  background: #c9622f;
+  background: #3f7a4f;
   color: #fff;
-  border: 2.5px solid #c9622f;
+  border: 2px solid #fff;
   box-shadow: 0 1px 4px rgb(0 0 0 / 0.25);
 }
 
@@ -87,4 +94,18 @@ body {
 }
 .jm-tip .mapboxgl-popup-tip {
   display: none;
+}
+
+.jm-pin.is-stay .jm-pin-dot {
+  border-color: var(--stay);
+}
+/* Places you sleep always read in the stay colour, even while another mode is current. */
+.jm-pin.is-stay .jm-pin-label {
+  color: var(--stay);
+}
+.jm-pin.is-stay.is-now .jm-pin-dot,
+.jm-pin.is-stay.is-now .jm-pin-label {
+  border-color: var(--stay);
+  background: var(--stay);
+  color: #fff;
 }

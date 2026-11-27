@@ -1,5 +1,6 @@
 import { BedDouble, Coffee, Hotel, MountainSnow, UtensilsCrossed, type LucideIcon } from "lucide-react";
 import type { Lodging, LodgingKind } from "@/data/trip";
+import { MEAL_COLOR } from "./colors";
 
 // Lodging type (hut or hotel) and meals as small icon chips. Add a type or meal plan here when the data gains one.
 
@@ -33,7 +34,8 @@ export function StayInfo({ stay }: { stay: Lodging }) {
       {meals.map(({ icon: Icon, label, included }) => (
         <li
           key={label}
-          className={`flex items-center gap-1 rounded-full px-2 py-1 ${included ? "bg-emerald-50 text-emerald-900" : "border border-dashed border-stone-300 text-stone-500"}`}
+          className={`flex items-center gap-1 rounded-full px-2 py-1 ${included ? "" : "border border-dashed border-stone-300 text-stone-500"}`}
+          style={included ? { background: MEAL_COLOR.bg, color: MEAL_COLOR.text } : undefined}
           title={included ? `${label} included` : `${label}, not included`}
         >
           <Icon className="size-3.5" aria-hidden />
