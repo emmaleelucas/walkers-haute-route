@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ExternalLink, Map as MapIcon } from "lucide-react";
 import { JourneyScroll } from "@/components/journey/JourneyScroll";
 import { DayStats } from "@/components/journey/DayStats";
 import { StayInfo } from "@/components/journey/StayInfo";
@@ -9,13 +10,13 @@ import { places, stepCounts, steps, type Chapter, type Step } from "@/lib/journe
 import { formatDate, n0, n1 } from "@/lib/units";
 
 export const metadata: Metadata = {
-  title: "Walker's Haute Route 2027",
+  title: "Walker's High Route 2027",
   description: "Kansas City to the Alps and back, step by step. Scroll, and the map follows.",
 };
 
 const CHAPTERS: { id: Chapter; title: string; blurb: string }[] = [
   { id: "there", title: "Getting there", blurb: "Kansas City to Chamonix" },
-  { id: "crossing", title: "Walker's Haute Route", blurb: `${HIKE_DAYS.length} days on foot, Chamonix to Zermatt` },
+  { id: "crossing", title: "Walker's High Route", blurb: `${HIKE_DAYS.length} days on foot, Chamonix to Zermatt` },
   { id: "home", title: "Getting home", blurb: "Zermatt back to Kansas City" },
 ];
 
@@ -66,25 +67,10 @@ export default function Home() {
 }
 
 function Intro() {
-  const stat = (value: React.ReactNode, label: string) => (
-    <div>
-      <dt className="text-xs text-stone-500">{label}</dt>
-      <dd className="mt-0.5 text-xl font-semibold tracking-tight tabular-nums">{value}</dd>
-    </div>
-  );
   return (
     <header className="pt-10 pb-[20vh] lg:pt-16 lg:pb-[35vh]">
-      <p className="text-xs font-medium tracking-widest text-[#c9622f] uppercase">Aug 24 – Sep 8, 2027 · door to door</p>
-      <h1 className="mt-2 text-4xl font-semibold tracking-tight sm:text-5xl">Kansas City → Zermatt → Kansas City</h1>
-      <p className="mt-4 max-w-md text-lg text-stone-600">Every flight, bus, trail day and night of the Walker&apos;s Haute Route. Scroll, and the map follows.</p>
-      <dl className="mt-8 grid max-w-md grid-cols-3 gap-x-6 gap-y-5">
-        {stat(stepCounts.flights, "flights")}
-        {stat(stepCounts.buses + stepCounts.trains, "buses & trains")}
-        {stat(stepCounts.nights, "nights")}
-        {stat(HIKE_DAYS.length, "days on foot")}
-        {stat(`${n0(mi)} mi`, "walked")}
-        {stat(`${n0(up)} ft`, "climbed")}
-      </dl>
+      <p className="text-xs font-medium tracking-widest text-[#c9622f] uppercase">Aug 24 – Sep 8, 2027</p>
+      <h1 className="mt-2 text-4xl font-semibold tracking-tight sm:text-5xl">Walker&apos;s High Route</h1>
     </header>
   );
 }
@@ -111,15 +97,18 @@ function StepRow({ step, index }: { step: Step; index: number }) {
       <div className={`pt-1.5 pb-10 ${travel ? "sticky top-[calc(44vh+3rem)] self-start lg:top-[40vh]" : ""}`}>
         <h4 className="font-medium text-stone-500 transition-colors group-data-[current]:text-stone-900">{step.title}</h4>
         {step.stats ? (
-          <DayStats stats={step.stats} />
+          <>
+            <AllTrailsLink url={step.alltrails} />
+            <DayStats stats={step.stats} />
+          </>
         ) : step.kind === "night" ? (
           <>
             {step.nights && <p className="mt-1 text-sm text-stone-500">{step.meta[0]}</p>}
             {step.stay && <StayInfo stay={step.stay} />}
-            {(step.stay?.status || step.stay?.url) && (
+            {(needsBooking(step.stay?.status) || step.stay?.url) && (
               <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                {step.stay.status && <StatusPill status={step.stay.status} />}
-                {step.stay.url && (
+                {needsBooking(step.stay?.status) && <BookingPill status={step.stay!.status!} />}
+                {step.stay?.url && (
                   <a className="text-emerald-800 underline underline-offset-2" href={step.stay.url} target="_blank" rel="noopener noreferrer">
                     Website
                   </a>
@@ -135,9 +124,30 @@ function StepRow({ step, index }: { step: Step; index: number }) {
   );
 }
 
-function StatusPill({ status }: { status: string }) {
-  const booked = status === "Booked";
-  return <span className={`rounded-full px-2 py-0.5 text-xs ${booked ? "bg-emerald-100 text-emerald-900" : "bg-orange-100 text-orange-900"}`}>{status}</span>;
+/** Booked stays need no chip; anything else still needs booking. */
+const needsBooking = (status?: string) => !!status && status !== "Booked";
+
+function BookingPill({ status }: { status: string }) {
+  return <span className="rounded-full bg-orange-100 px-2 py-0.5 text-xs text-orange-900">{status}</span>;
+}
+
+/** The day's AllTrails route, or a placeholder until one is added in src/data/trip.ts. */
+function AllTrailsLink({ url }: { url?: string }) {
+  const cls = "mt-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium";
+  if (!url)
+    return (
+      <span className={`${cls} border border-dashed border-stone-300 text-stone-400`} title="Add this day's alltrails link in src/data/trip.ts">
+        <MapIcon className="size-3.5" aria-hidden />
+        AllTrails route · not linked yet
+      </span>
+    );
+  return (
+    <a className={`${cls} bg-emerald-800 text-white hover:bg-emerald-900`} href={url} target="_blank" rel="noopener noreferrer">
+      <MapIcon className="size-3.5" aria-hidden />
+      AllTrails route &amp; GPX
+      <ExternalLink className="size-3" aria-hidden />
+    </a>
+  );
 }
 
 function Outro() {

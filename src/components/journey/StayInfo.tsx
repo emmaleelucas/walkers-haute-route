@@ -1,12 +1,10 @@
-import { BedDouble, Coffee, House, Hotel, MountainSnow, UtensilsCrossed, type LucideIcon } from "lucide-react";
-import type { Lodging } from "@/data/trip";
+import { BedDouble, Coffee, Hotel, MountainSnow, UtensilsCrossed, type LucideIcon } from "lucide-react";
+import type { Lodging, LodgingKind } from "@/data/trip";
 
-// Lodging type and meals as small icon chips. Add a type or meal plan here when the data gains one.
+// Lodging type (hut or hotel) and meals as small icon chips. Add a type or meal plan here when the data gains one.
 
-const TYPES: Record<string, LucideIcon> = {
-  "Mountain hut": MountainSnow,
-  Chalet: House,
-  Guesthouse: BedDouble,
+const TYPES: Record<LodgingKind, LucideIcon> = {
+  Hut: MountainSnow,
   Hotel: Hotel,
 };
 

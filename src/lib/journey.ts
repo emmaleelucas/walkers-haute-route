@@ -1,5 +1,5 @@
 import routesFile from "@/data/generated/routes.json";
-import { ITINERARY, STOPS, type HikeDay, type Lodging, type StopKey } from "@/data/trip";
+import { ITINERARY, STOPS, type HikeDay, type Lodging, type StopKey, type TravelDay } from "@/data/trip";
 import { n0, n1 } from "@/lib/units";
 
 // The whole trip as small steps for the scrolling journey (the site's only page):
@@ -39,7 +39,10 @@ export interface Step {
   point?: LngLat;
   /** Place pins that belong to this step. */
   pins: StopKey[];
+  /** Where you sleep. Only set on trail days. */
   stay?: Lodging;
+  /** The day's AllTrails route, on trail days. */
+  alltrails?: string;
   /** Trail-day numbers, in miles and feet. */
   stats?: {
     mi: number;
@@ -84,7 +87,8 @@ function leg(key: string, from: StopKey, to: StopKey): { line: LngLat[]; km?: nu
   if (back) return { line: [...back.coords].reverse(), km: back.km };
   return { line: [ll(from), ll(to)] };
 }
-const kmMeta = (km?: number) => (km ? [`${n0(km / 1.609344)} mi`] : []);
+/** Transit shows a rough travel time rather than a distance. */
+const timeMeta = (time?: string) => (time ? [time] : []);
 const shortDate = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 const name = (k: StopKey) => STOPS[k].name;
 
@@ -92,7 +96,9 @@ const TRAVEL_KIND: Record<string, StepKind> = { "✈️": "flight", "🛬": "arr
 
 const nextDate = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) + 864e5).toISOString().slice(0, 10);
 
+/** A night. Only trail days carry the stay itself; other nights just name the town. */
 function nightStep(id: string, chapter: Chapter, date: string, at: StopKey, stay?: Lodging, day?: number): Step {
+  if (!day) stay = undefined;
   return {
     id: `${id}-night`,
     chapter,
@@ -111,6 +117,8 @@ function build(): Step[] {
   const firstHike = ITINERARY.findIndex((i) => i.type === "hike");
   const lastHike = ITINERARY.findLastIndex((i) => i.type === "hike");
   const trailStart = ITINERARY[firstHike] as HikeDay;
+  // The bus into the mountains (its travel time is used for the simplified Geneva → trailhead leg).
+  const preTrailBus = ITINERARY.slice(0, firstHike).find((i) => i.type === "travel" && TRAVEL_KIND[i.icon] === "bus") as TravelDay | undefined;
   const out: Step[] = [];
 
   ITINERARY.forEach((item, idx) => {
@@ -126,7 +134,7 @@ function build(): Step[] {
           date: item.date,
           kind: item.before.mode,
           title: `Bus ${name(item.before.from)} → ${name(item.from)}`,
-          meta: kmMeta(bus.km),
+          meta: timeMeta(item.before.time),
           day: item.day,
           line: bus.line,
           pins: [item.before.from, item.from],
@@ -146,6 +154,7 @@ function build(): Step[] {
         ],
         stats: { mi: item.mi, upFt: item.ascentFt, downFt: item.descentFt, high: route?.high, profile: route?.profile },
         day: item.day,
+        alltrails: item.alltrails,
         line: leg(`hike:${item.id}`, item.from, item.to).line,
         pins: [item.from, item.to],
       });
@@ -157,7 +166,7 @@ function build(): Step[] {
           date: item.date,
           kind: item.after.mode,
           title: `Bus ${name(item.to)} → ${name(item.after.to)}`,
-          meta: kmMeta(bus.km),
+          meta: timeMeta(item.after.time),
           day: item.day,
           line: bus.line,
           pins: [item.to, item.after.to],
@@ -181,7 +190,7 @@ function build(): Step[] {
           date: item.date,
           kind: "bus",
           title: `Bus ${name(item.to)} → ${name(trailStart.from)}`,
-          meta: kmMeta(bus.km),
+          meta: timeMeta(preTrailBus?.time),
           line: bus.line,
           pins: [item.to, trailStart.from],
         },
@@ -206,7 +215,7 @@ function build(): Step[] {
       date: item.date,
       kind,
       title: item.title,
-      meta: kmMeta(route?.km),
+      meta: timeMeta(item.time),
       line: route?.line ?? (moving ? greatCircle(ll(item.from), ll(item.to)) : undefined),
       point: moving ? undefined : ll(item.to),
       pins: moving ? [item.from, item.to] : [item.to],

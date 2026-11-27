@@ -3,7 +3,7 @@ import { GeistSans } from "geist/font/sans";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Walker's Haute Route 2027",
+  title: "Walker's High Route 2027",
   description: "Family itinerary: Chamonix to Zermatt, Aug 24 – Sep 8, 2027.",
   robots: { index: false, follow: false, nocache: true },
 };

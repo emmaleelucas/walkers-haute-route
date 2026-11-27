@@ -2,7 +2,9 @@
 
 import "mapbox-gl/dist/mapbox-gl.css";
 import mapboxgl, { type GeoJSONSource, type Map as MapboxMap, type Marker } from "mapbox-gl";
-import { useEffect, useRef, useState } from "react";
+import { Backpack, BedDouble, Bus, Footprints, Plane, PlaneLanding, TrainFront } from "lucide-react";
+import { createElement, useEffect, useRef, useState } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import type { StopKey } from "@/data/trip";
 import { AIRPORTS, type LngLat } from "@/lib/journey";
 import { MAPBOX_TOKEN } from "./config";
@@ -47,6 +49,20 @@ function slice(line: LngLat[], cum: number[], t: number): { part: LngLat[]; head
   const head: LngLat = [line[i - 1][0] + (line[i][0] - line[i - 1][0]) * f, line[i - 1][1] + (line[i][1] - line[i - 1][1]) * f];
   return { part: [...line.slice(0, i), head], head };
 }
+
+/** The moving dot shows how you're travelling right now (the same icons as the timeline). */
+const KIND_ICONS: Record<ClientStep["kind"], typeof Plane> = {
+  flight: Plane,
+  arrive: PlaneLanding,
+  bus: Bus,
+  train: TrainFront,
+  prep: Backpack,
+  walk: Footprints,
+  night: BedDouble,
+};
+const kindSvg = Object.fromEntries(
+  Object.entries(KIND_ICONS).map(([k, Icon]) => [k, renderToStaticMarkup(createElement(Icon, { size: 15, strokeWidth: 2.25 }))]),
+) as Record<ClientStep["kind"], string>;
 
 /** A line feature's id (its step index). Read loosely: some @types/geojson versions don't declare `id` on Mapbox features. */
 const featureId = (f: unknown) => Number((f as { id?: unknown } | undefined)?.id);
@@ -122,6 +138,18 @@ export default function JourneyMap({
     map.getCanvas().setAttribute("aria-label", "Map of the whole journey. It follows the step you're reading; drag to look around.");
 
     const pins = new Map<string, Marker>();
+    /** The moving dot: a marker so it can carry the travel icon. */
+    const headEl = document.createElement("div");
+    headEl.className = "jm-head";
+    headEl.setAttribute("aria-hidden", "true");
+    const headMarker = new mapboxgl.Marker({ element: headEl });
+    let headKind: string | undefined;
+    const showHead = (at: LngLat | undefined, kind?: ClientStep["kind"]) => {
+      if (!at || !kind) return void headMarker.remove();
+      if (kind !== headKind) headEl.innerHTML = kindSvg[(headKind = kind)];
+      headMarker.setLngLat(at);
+      if (!headMarker.getElement().isConnected) headMarker.addTo(map);
+    };
     let ready = false;
     /** False once you've moved the map yourself: then scrolling doesn't move the camera. */
     let follow = true;
@@ -183,20 +211,6 @@ export default function JourneyMap({
         paint: { "line-color": ACCENT, "line-width": 4 },
       });
       map.addSource("jm-head", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-      map.addLayer({
-        id: "jm-head-halo",
-        type: "circle",
-        source: "jm-head",
-        slot: "top",
-        paint: { "circle-radius": 14, "circle-color": ACCENT, "circle-opacity": 0.15 },
-      });
-      map.addLayer({
-        id: "jm-head",
-        type: "circle",
-        source: "jm-head",
-        slot: "top",
-        paint: { "circle-radius": 6, "circle-color": ACCENT, "circle-stroke-color": "#ffffff", "circle-stroke-width": 2.5 },
-      });
 
       for (const [key, p] of Object.entries(places)) {
         const el = document.createElement("div");
@@ -276,12 +290,15 @@ export default function JourneyMap({
         const { part, head } = slice(step.line, cums[active]!, progress);
         progressSrc.setData({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: part } });
         headSrc.setData({ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: head } });
+        showHead(head, step.kind);
       } else if (step?.point) {
         progressSrc.setData({ type: "FeatureCollection", features: [] });
         headSrc.setData({ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: step.point } });
+        showHead(step.point, step.kind);
       } else {
         progressSrc.setData({ type: "FeatureCollection", features: [] });
         headSrc.setData({ type: "FeatureCollection", features: [] });
+        showHead(undefined);
       }
       if (!changed) return;
       lastActive = active;

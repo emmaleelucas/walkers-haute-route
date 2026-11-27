@@ -95,7 +95,7 @@ export function JourneyScroll({
   const step = active == null ? undefined : steps[active];
 
   return (
-    <div className="lg:grid lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)] lg:gap-12 xl:grid-cols-[minmax(0,30rem)_minmax(0,1fr)]">
+    <div className="lg:grid lg:grid-cols-[minmax(0,21rem)_minmax(0,1fr)] lg:gap-10 xl:grid-cols-[minmax(0,24rem)_minmax(0,1fr)]">
       <div className="sticky top-0 z-20 -mx-4 h-[44vh] bg-[#f6f3ec] px-2 py-2 sm:-mx-6 lg:order-2 lg:top-4 lg:mx-0 lg:h-[calc(100vh-2rem)] lg:p-0">
         <div className="relative isolate h-full overflow-hidden rounded-2xl border-4 border-white bg-zinc-100 shadow-lg">
           {hasMapboxToken ? (
