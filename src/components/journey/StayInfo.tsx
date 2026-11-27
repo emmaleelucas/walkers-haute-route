@@ -1,4 +1,4 @@
-import { BedDouble, Coffee, Hotel, MountainSnow, UtensilsCrossed, type LucideIcon } from "lucide-react";
+import { BedDouble, BedSingle, Coffee, Hotel, MountainSnow, UtensilsCrossed, type LucideIcon } from "lucide-react";
 import type { Lodging, LodgingKind } from "@/data/trip";
 import { MEAL_COLOR } from "./colors";
 
@@ -22,13 +22,20 @@ const MEALS: Record<string, Meal[]> = {
 export function StayInfo({ stay }: { stay: Lodging }) {
   const TypeIcon = stay.kind ? (TYPES[stay.kind] ?? BedDouble) : undefined;
   const meals = stay.meals ? (MEALS[stay.meals] ?? []) : [];
-  if (!TypeIcon && !meals.length) return null;
+  const RoomIcon = stay.room === "Dorm" ? BedSingle : BedDouble;
+  if (!TypeIcon && !stay.room && !meals.length) return null;
   return (
     <ul className="mt-2.5 flex flex-wrap gap-1.5 text-xs" aria-label="Lodging and meals">
       {TypeIcon && (
         <li className="flex items-center gap-1 rounded-full border border-stone-300 bg-white px-2 py-1 text-stone-700">
           <TypeIcon className="size-3.5" aria-hidden />
           {stay.kind}
+        </li>
+      )}
+      {stay.room && (
+        <li className="flex items-center gap-1 rounded-full border border-stone-300 bg-white px-2 py-1 text-stone-700">
+          <RoomIcon className="size-3.5" aria-hidden />
+          {stay.room}
         </li>
       )}
       {meals.map(({ icon: Icon, label, included }) => (
