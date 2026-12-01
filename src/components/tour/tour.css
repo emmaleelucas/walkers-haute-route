@@ -1,0 +1,39 @@
+/* 3D playback: the moving marker (a Mapbox marker, so it sits on the terrain). */
+
+.tour-marker {
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 5px solid var(--tour-color, #1f4e8c);
+  box-shadow:
+    0 0 0 3px rgb(255 255 255 / 0.5),
+    0 2px 8px rgb(0 0 0 / 0.45);
+}
+/* Where each night is: a small dot, labelled like the map's own place names. */
+.tour-night {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  pointer-events: none;
+}
+.tour-night-dot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  background: #ffffff;
+  border: 2px solid #18181b;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
+}
+.tour-night-label {
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-shadow:
+    0 0 3px rgb(0 0 0 / 0.9),
+    0 1px 2px rgb(0 0 0 / 0.8);
+}
+

@@ -7,10 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "routes": "node scripts/build-routes.mjs"
+    "geo": "node scripts/build-geo.mjs"
   },
   "dependencies": {
-    "geist": "^1.9.2",
     "lucide-react": "^1.80.0",
     "mapbox-gl": "^3.34.2",
     "next": "16.4.6",

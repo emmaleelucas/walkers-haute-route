@@ -1,111 +1,43 @@
 @import "tailwindcss";
 
 @theme inline {
-  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
+  --font-sans: var(--font-sans);
+  --font-heading: var(--font-serif);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
 }
 
-body {
-  font-family: var(--font-sans);
+:root {
+  /* Alpine palette: snow-white paper, granite ink. The explorer sets its own copies of these (themes.ts). */
+  --background: #fbfaf7;
+  --foreground: #1f2328;
+  --muted: #f0eee9;
+  --muted-foreground: #67676a;
+  --border: #e2dfd8;
 }
 
-/* Journey map place pins: a dot and a small pill for every place on the trip; click one to jump there. */
-.jm-pin {
-  pointer-events: none;
-}
-.jm-pin-in {
-  position: absolute;
-  left: -5px;
-  top: 0;
-  transform: translateY(-50%);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  white-space: nowrap;
-  opacity: 0;
-  transition: opacity 0.5s;
-}
-.jm-pin.is-on .jm-pin-in {
-  opacity: 1;
-  /* Visible pins are clickable: they jump the page to that place. */
-  pointer-events: auto;
-  cursor: pointer;
-}
-.jm-pin.is-on .jm-pin-in:hover .jm-pin-label {
-  border-color: rgb(0 0 0 / 0.25);
-}
-.jm-pin-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 999px;
-  background: #fff;
-  border: 2px solid #2f6b4f;
-}
-.jm-pin-label {
-  font: 500 12px/1 var(--font-sans);
-  color: #1c1917;
-  background: rgb(255 255 255 / 0.92);
-  border: 1px solid rgb(0 0 0 / 0.08);
-  border-radius: 999px;
-  padding: 4px 8px;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
-}
-/* The current step's pins take its travel colour (--now, set from the map). */
-.jm-pin.is-now .jm-pin-dot {
-  border-color: var(--now, #3f7a4f);
-  background: var(--now, #3f7a4f);
-}
-.jm-pin.is-now .jm-pin-label {
-  background: var(--now, #3f7a4f);
-  color: #fff;
-  border-color: var(--now, #3f7a4f);
-}
-@media (prefers-reduced-motion: reduce) {
-  .jm-pin-in {
-    transition: none;
+@layer base {
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
   }
 }
 
-/* Journey map moving dot, showing how you're travelling (plane, bus, train, boots, bed). Small, so it doesn't cover the pin labels. */
-.jm-head {
-  pointer-events: none;
-  display: grid;
-  place-items: center;
-  width: 20px;
-  height: 20px;
-  border-radius: 999px;
-  background: #3f7a4f;
-  color: #fff;
-  border: 2px solid #fff;
-  box-shadow: 0 1px 4px rgb(0 0 0 / 0.25);
-}
-
-/* Hover label on journey map lines */
-.jm-tip {
-  pointer-events: none;
-  max-width: none !important;
-}
-.jm-tip .mapboxgl-popup-content {
-  padding: 4px 8px;
-  border-radius: 8px;
-  white-space: nowrap;
-  font: 500 12px/1.3 var(--font-sans, system-ui, sans-serif);
-  color: #27272a;
-  box-shadow: 0 1px 4px rgb(0 0 0 / 0.15);
-}
-.jm-tip .mapboxgl-popup-tip {
+/* Units: components render both systems; show only the active one. */
+[data-units="metric"] .u-imperial,
+html:not([data-units="metric"]) .u-metric {
   display: none;
-}
-
-.jm-pin.is-stay .jm-pin-dot {
-  border-color: var(--stay);
-}
-/* Places you sleep always read in the stay colour, even while another mode is current. */
-.jm-pin.is-stay .jm-pin-label {
-  color: var(--stay);
-}
-.jm-pin.is-stay.is-now .jm-pin-dot,
-.jm-pin.is-stay.is-now .jm-pin-label {
-  border-color: var(--stay);
-  background: var(--stay);
-  color: #fff;
 }

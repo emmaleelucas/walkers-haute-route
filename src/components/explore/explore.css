@@ -1,0 +1,16 @@
+/* Route explorer: map popups (Mapbox popups live outside React's styling). */
+
+.explore-popup .mapboxgl-popup-content {
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.35;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.18);
+  background: var(--popup-bg, #ffffff);
+  color: var(--popup-fg, #18181b);
+}
+.explore-popup .mapboxgl-popup-tip {
+  border-top-color: var(--popup-bg, #ffffff) !important;
+  border-bottom-color: var(--popup-bg, #ffffff) !important;
+}
+

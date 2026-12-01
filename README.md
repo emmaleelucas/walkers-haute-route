@@ -1,11 +1,18 @@
 # Walker's Haute Route 2027
 
-Family itinerary site for the Chamonix → Zermatt hike (Aug 24 – Sep 8, 2027).
-Next.js 16 (App Router) + TypeScript + Tailwind v4.
+The hike from Chamonix to Zermatt, 10 days on foot (Aug 28 – Sep 6, 2027), as a map you can explore.
+Next.js 16 (App Router, all pages static) + TypeScript + Tailwind v4 + Mapbox GL JS.
 
-The site is one page, `/`: a scrolling journey where a sticky Mapbox map follows
-the step you're reading (flights, buses, the train, each trail day and each night).
-The old `/journey` address redirects there (`next.config.ts`).
+The look and the three views are ported from the Lofoten Long Crossing site, with an Alpine palette.
+Only the trail is here for now: getting to Chamonix and home from Zermatt have been taken out.
+
+| Page | What it is |
+|---|---|
+| `/explore` | Route explorer: the whole hike on a full-screen map with a floating panel of the 10 days. Opening a day fits the map to it and shows its elevation, high point, where you sleep (booking status, room, meals, phone, address, website), its AllTrails link and a GPX download. |
+| `/explore/scroll` | The same hike as a story: scroll down the days and nights and the map follows, with a dot moving along the trail. |
+| `/explore/playback` | A 3D fly-through on satellite with terrain, day by day, with distance and climb counting up. |
+
+Everything lives under `/explore`, as on the Lofoten site. `/`, the old `/journey`, `/scroll` and `/playback` redirect there (`next.config.ts`).
 
 ## Develop
 
@@ -14,99 +21,55 @@ npm install
 npm run dev
 ```
 
-The journey map needs a Mapbox public token in `.env.local` (git-ignored):
+The maps need a Mapbox public token in `.env.local` (git-ignored):
 
 ```bash
 NEXT_PUBLIC_MAPBOX_TOKEN=pk.…
 ```
 
-The token is URL-restricted in the Mapbox account. Add every origin you use
-(each `localhost` port, the deployed domain) or the tiles return 403 and the
-map stays blank. Without a token, the page shows a short message instead of the map.
+The token is URL-restricted in the Mapbox account. Add every origin you use (each `localhost` port, the
+deployed domain) or the tiles return 403 and the map stays blank.
 
-Other useful commands: `npm run lint`, `npx tsc --noEmit`, `npm run build`, `npm run routes`.
+Other commands: `npm run lint`, `npx tsc --noEmit`, `npm run build`, `npm run geo`.
 
-## Update the itinerary
+## Update the hike
 
-Everything lives in `src/data/trip.ts`: stops, dates, daily distance and elevation
-(miles and feet), lodging, and booking status. The page reads from it.
+Everything shown comes from `src/data/trip.ts`:
 
-- `STOPS` holds each place's `[lat, lng]`. Hut coordinates are snapped to where the
-  GPX day ends, so the trail lines meet the pins.
-- A hike day can have a bus before or after the walk:
-  `before: { mode: "bus", from: "grimentz" }` (Day 8) and
-  `after: { mode: "bus", to: "grimentz" }` (Day 7). The night is placed at the
-  bus's destination.
-- `stay.kind` (Mountain hut / Chalet / Guesthouse / Hotel) and `stay.meals`
-  (Half board / Breakfast / Breakfast available) drive the icon chips on the
-  journey page (`src/components/journey/StayInfo.tsx`). Add a case there for a new kind.
-- Booking status shows as a pill ("Booked" is green; anything else is pending).
+- `TRIP`: name, dates and the intro line.
+- `STOPS`: place names for each day's start and end.
+- `HIKE_DAYS`: per day, the planned distance (miles), climb and descent (feet), high point, a one-line note,
+  the night's stay (`kind` Hut/Hotel, `room`, `meals`, `url`, `phone`, `address`, `status`) and an optional
+  `alltrails` link. Any `status` other than "Booked" shows as a pill (and a dot in the day list).
 
-## Real routes (`npm run routes`)
+## The trail line (`npm run geo`)
 
-`scripts/build-routes.mjs` fetches geometry once and writes
-`src/data/generated/routes.json`, which is committed, so builds and visitors never
-call these services. Rerun it after changing stops, road legs or the GPX.
+`scripts/build-geo.mjs` reads `data/gpx/` (one file with a track or segment per day, or one file per day)
+and writes `public/geo/trail.json`, a point every ~25 m with elevation. It's committed, so builds don't need
+to rerun it; rerun it after changing the GPX.
 
-- **Buses** (`ROAD_LEGS`: Geneva → Chamonix, Zinal → Grimentz) are driving routes from
-  the public OSRM demo server. A leg in the other direction reuses the same road
-  reversed (`leg()` in `src/lib/journey.ts`), which is how Day 8's Grimentz → Zinal bus works.
-- **The train** (Zermatt → Zurich) stitches two pinned OpenStreetMap route relations,
-  RE41 and IC 8, fetched from the OSM API and cut at Visp and Zürich HB.
-- **Trail days** come from `data/gpx/` (here, one AllTrails file with 10 tracks, one
-  per day; one file per day also works). For each day the script stores the line, an
-  80-point elevation profile, and the high point. The high point is named after the
-  nearest OSM pass, peak or hut within 500 m; it uses the OSM height when that is
-  within 60 m of the GPX maximum.
-- The script prints each day's GPX mileage beside the itinerary's and warns if a track
-  starts or ends more than 3 km from its stop. GPX miles run higher than the
-  itinerary (about 119 vs 111 in total); the page shows the itinerary numbers and
-  uses the GPX only for lines and profiles.
-- Overpass and the OSM API are sometimes busy (502s). The script retries; if it
-  keeps failing, run it again later. Data © OpenStreetMap contributors (ODbL).
+The GPX runs longer than the plan (about 119 vs 111 miles in total). The site shows the planned numbers and
+stretches each day's elevation profile to the planned distance; the GPX is used only for lines and shapes.
 
-Anything without a generated route is drawn straight (flights are great-circle arcs).
+## Where things live
 
-## How the journey page works
+```
+src/app/explore/             the three pages
+src/app/layout.tsx           the layout (header with the mi/km switch)
+src/data/trip.ts             the hike's numbers and stays
+src/lib/explore-data.ts      builds the explorer's data at build time (trip.ts + trail.json)
+src/lib/playback-tour-data.ts  builds the 3D playback's data
+src/components/explore/      explorer, scroll story, map, elevation chart, GPX download, theme (themes.ts)
+src/components/tour/         3D playback
+src/components/units/        miles/feet ⇄ km/m (both are rendered; CSS hides one)
+```
 
-Files: `src/app/page.tsx` (server-rendered timeline), `src/lib/journey.ts`
-(builds the steps), and `src/components/journey/` (map and scroll logic).
-
-- **Steps.** `src/lib/journey.ts` turns `ITINERARY` into steps of kind flight, arrive,
-  bus, train, walk or night. Getting there is simplified on this page: land in
-  Geneva, take the bus to Chamonix, and one card covers every night until Day 1.
-  (`trip.ts` still holds the booked Servoz and Le Lavancher stays; the page skips them.)
-- **Scroll → map.** Each step row has `data-step`. `JourneyScroll` finds the row under
-  a reading line (55% down the screen on desktop; just under the map on a phone) and
-  pushes `{ active, progress }` into a tiny store, so the map updates without
-  re-rendering React. In the gap between rows the step above stays active, so the map
-  doesn't jump back to the overview. It also sets the CSS variable `--p` on the current
-  row, which fills the elevation profile in step with the map.
-- **Scroll room.** Trail days are tall from their own content (stats list and
-  profile). Bus, train and flight rows have a minimum height with their text pinned,
-  so the map has time to animate. If rows get much shorter, the map will feel rushed.
-- **Map** (`JourneyMap.tsx`). Mapbox Standard, `monochrome` theme, on a globe, styled
-  like the Lofoten Long Crossing journey map. All lines are drawn up front in dark grey.
-  The current segment is a thin orange line; the part you've scrolled through is a thick
-  orange line with a dot. Pins are DOM markers; at world zoom only airports show.
-- **Interaction.**
-  - Plain scrolling always scrolls the page (Mapbox `cooperativeGestures`). Zoom with a
-    pinch, ⌘/Ctrl + scroll or the +/− buttons; drag to pan (two fingers on a phone).
-  - Once you move the map yourself, the camera stays put for the rest of that step,
-    then picks the route back up at the next step. "Back to route" re-frames it at once.
-  - Hovering a line shows its name; clicking it jumps the page to the start of that
-    segment. An invisible 16 px line layer (`jm-hit`) makes lines easy to hit.
-  - Wheel zooms don't report `originalEvent` on `zoomstart`, so the map also listens
-    to `wheel` (only with ⌘/Ctrl) to notice you've taken over.
-- **Dev helper.** In development the map is on `window.__journeyMap`.
+Colours live in `src/components/explore/themes.ts` (the map and panel) and `src/app/globals.css` (the page).
 
 ## Notes
 
 - The site is marked `noindex`, but anyone with the link can view it.
 - Confirmation numbers, prices and payment details are intentionally not in this repo.
-- Units on the journey page are miles and feet only.
-- Some `trip.ts` fields (`detail`, `note`, `phone`, `address`, `mapped`) were used by the
-  old itinerary homepage, which has been removed. The page doesn't show them yet.
-- `AGENTS.md` is written by `next dev`. This Next.js version differs from older
-  ones; read `node_modules/next/dist/docs/` before changing framework code.
+- `AGENTS.md` is written by `next dev`. This Next.js version differs from older ones; read
+  `node_modules/next/dist/docs/` before changing framework code.
 - If styles stop updating in dev (Turbopack's cache), stop the server and delete `.next/`.
