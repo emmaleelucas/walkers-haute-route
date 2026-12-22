@@ -14,7 +14,7 @@
 import "mapbox-gl/dist/mapbox-gl.css";
 import type { GeoJSONSource, Map as MapboxMap, Marker } from "mapbox-gl";
 import { AnimatePresence, motion } from "motion/react";
-import { BedDoubleIcon, ChevronDownIcon, ExternalLinkIcon, HouseIcon, LayersIcon, PhoneIcon, UtensilsCrossedIcon, XIcon, Maximize2Icon, Minimize2Icon, MinusIcon, PlusIcon, ScanIcon } from "lucide-react";
+import { BedDoubleIcon, ChevronDownIcon, ExternalLinkIcon, HouseIcon, LayersIcon, MapPinIcon, PhoneIcon, UtensilsCrossedIcon, XIcon, Maximize2Icon, Minimize2Icon, MinusIcon, PlusIcon, ScanIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ElevationChart, type ChartPeak, type ChartPin } from "./elevation-chart";
 import { BASE_LABEL, TRIP_BASES, TRIP_BASE_KEY, storeBase, storedBase, tripStyle, type BaseMap } from "./base-maps";
@@ -527,7 +527,7 @@ const STRIP = "absolute right-3 left-3 z-30 flex flex-wrap items-center gap-x-5 
 
 function CloseButton({ onClose }: { onClose: () => void }) {
   return (
-    <button type="button" aria-label="Close" onClick={onClose} className="absolute top-2.5 right-2.5 grid size-6 sm:top-3 sm:right-3 sm:size-7 place-items-center rounded-full bg-[var(--lab-chip)] transition-colors hover:bg-[var(--lab-chip-2)] sm:top-1/2 sm:-translate-y-1/2">
+    <button type="button" aria-label="Close" onClick={onClose} className="absolute top-2.5 right-2.5 grid size-6 sm:right-3 sm:size-7 place-items-center rounded-full bg-[var(--lab-chip)] transition-colors hover:bg-[var(--lab-chip-2)] sm:top-1/2 sm:-translate-y-1/2">
       <XIcon className="size-3.5" />
     </button>
   );
@@ -564,7 +564,7 @@ function DayCard({ d, bottom, onClose }: { d: ExploreDay; bottom: number; onClos
 }
 
 /** A stay's card: the night and the stay's name, its room and meals (and booking status, if it isn't booked yet), and
- *  how to reach it. */
+ *  its address and how to reach it. */
 function StayCard({ d, bottom, onClose }: { d: ExploreDay; bottom: number; onClose: () => void }) {
   const s = d.night;
   const Icon = s.kind === "Hut" ? HouseIcon : BedDoubleIcon;
@@ -598,8 +598,14 @@ function StayCard({ d, bottom, onClose }: { d: ExploreDay; bottom: number; onClo
         )}
         {needsBooking(s.status) && <span className="rounded-full bg-[var(--lab-accent)]/12 px-2 py-0.5 sm:px-2.5 font-medium text-[#9c3a26]">{s.status}</span>}
       </div>
-      {(s.phone || s.url) && (
-        <div className="flex items-center gap-3 text-[11px] text-[var(--lab-stone)] sm:text-xs">
+      {(s.address || s.phone || s.url) && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--lab-stone)] sm:text-xs">
+          {s.address && (
+            <span className="inline-flex items-center gap-1">
+              <MapPinIcon className="size-3.5 shrink-0" aria-hidden />
+              {s.address}
+            </span>
+          )}
           {s.phone && (
             <a href={`tel:${s.phone.replace(/\s/g, "")}`} className="inline-flex items-center gap-1 whitespace-nowrap hover:text-[var(--lab-link)]">
               <PhoneIcon className="size-3.5 shrink-0" aria-hidden />
