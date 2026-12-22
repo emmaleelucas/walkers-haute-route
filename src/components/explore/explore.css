@@ -14,3 +14,106 @@
   border-bottom-color: var(--popup-bg, #ffffff) !important;
 }
 
+
+/* The route explorer's look, after the Lofoten site's My trip (its --lab-* tokens), in the Alpine palette:
+   snow paper, white cards, granite ink, clay (alpenglow) for the route, the distance and links. The Flyover's cards
+   (.flyover) wear the same tokens. */
+.trip,
+.flyover {
+  --lab-paper: #f1efe9;
+  --lab-card: #ffffff;
+  --lab-ink: #1f2328;
+  --lab-on-ink: #ffffff;
+  --lab-stone: #67676a;
+  --lab-stone-2: #4a4b4e;
+  --lab-accent: #c8553d;
+  --lab-link: #c8553d;
+  --lab-sea: #e8e7e4;
+  --lab-chip: #f0eee9;
+  --lab-chip-2: #e2dfd8;
+  --lab-pick: #f6e3dd;
+  --lab-night: #c8553d;
+  /* The elevation chart's labels are haloed in --background. */
+  --background: #ffffff;
+}
+.trip {
+  background: var(--lab-paper);
+  color: var(--lab-ink);
+}
+.trip :is(button:not(:disabled), [role="button"]) {
+  cursor: pointer;
+}
+
+/* Where each night is: a round clay marker with a hut or a bed; the other days' fade while one is open. */
+.trip-night {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 9999px;
+  background: #c8553d;
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
+  cursor: pointer;
+  transition:
+    opacity 0.3s,
+    transform 0.2s;
+}
+.trip-night:hover {
+  transform: scale(1.15);
+}
+.trip-night[data-dim] {
+  opacity: 0.45;
+}
+/* The start, named in a white pill beside its dot. */
+.trip-start {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font: 500 12px var(--font-sans);
+  color: #1f2328;
+  pointer-events: none;
+}
+.trip-start b {
+  padding: 3px 9px;
+  border-radius: 9999px;
+  background: rgb(255 255 255 / 0.92);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+  font-weight: 500;
+}
+.trip-start span {
+  width: 10px;
+  height: 10px;
+  border-radius: 9999px;
+  background: #c8553d;
+  border: 2px solid #ffffff;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+}
+
+/* A day's high point, while its High point row, its card or its dot on the profile is under the pointer: a black dot
+   with a white edge, as on the profile. */
+.trip-peak {
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #0b0b0c;
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.4);
+  pointer-events: none;
+  animation: trip-peak-in 0.2s ease-out;
+}
+/* Opacity only: Mapbox places the marker with a transform of its own. */
+@keyframes trip-peak-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* Full screen, the map goes over the site header. */
+html[data-map-full] [data-map-slot] {
+  z-index: 90;
+}
+html[data-map-full] body > header {
+  visibility: hidden;
+}

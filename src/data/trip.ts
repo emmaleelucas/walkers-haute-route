@@ -65,6 +65,8 @@ export const TRIP = {
   to: "Zermatt",
   startDate: "2027-08-28",
   endDate: "2027-09-06",
+  /** The total climb as shown, rounded (the ten days add up to 40,666 ft). */
+  totalAscentFt: 40660,
   intro:
     "Kevin and Emma plan to hike from Chamonix, France, to Zermatt, Switzerland, in 10 days, staying in mountain huts and hotels each night.",
 };

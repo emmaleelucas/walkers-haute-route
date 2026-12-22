@@ -4,7 +4,7 @@ import { TourPlayer } from "@/components/tour/tour-player";
 import { tourData } from "@/lib/playback-tour-data";
 
 export const metadata: Metadata = {
-  title: "Playback",
+  title: "Flyover",
   description: "Fly along the whole hike in 3D, day by day, with the distance and climb counting up as you go.",
 };
 

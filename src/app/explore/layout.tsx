@@ -1,6 +1,6 @@
 import "@/components/explore/explore.css";
 
-// The route explorer, its scroll story and the 3D playback.
+// The route explorer and the 3D flyover.
 export default function ExploreLayout({ children }: LayoutProps<"/explore">) {
   return children;
 }

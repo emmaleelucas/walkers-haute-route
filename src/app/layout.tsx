@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
-import { Inter, Newsreader } from "next/font/google";
+import { Inter } from "next/font/google";
 import { SiteHeader } from "@/components/layout/site-header";
 import { unitsBootScript } from "@/components/units/units";
-import { TRIP } from "@/data/trip";
+import { HIKE_DAYS, TRIP } from "@/data/trip";
 import "./globals.css";
 
-// Fonts feed the theme variables in globals.css: Inter for text, Newsreader for the site title.
+// The font feeds the theme variables in globals.css: Inter, for everything.
 const sans = Inter({ variable: "--font-sans", subsets: ["latin"] });
-const serif = Newsreader({ variable: "--font-serif", subsets: ["latin"], weight: ["400", "500"], style: ["normal"] });
 
 export const metadata: Metadata = {
   title: { default: "Walker's Haute Route 2027", template: "%s · Walker's Haute Route" },
@@ -22,13 +21,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       data-units="imperial"
       // data-units may be changed by the boot script before hydration.
       suppressHydrationWarning
-      className={`${sans.variable} ${serif.variable} h-full antialiased`}
+      className={`${sans.variable} h-full antialiased`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: unitsBootScript }} />
       </head>
       <body className="flex min-h-full flex-col">
-        <SiteHeader title={TRIP.name} />
+        <SiteHeader title={`${TRIP.name} in ${HIKE_DAYS.length} days`} />
         <main id="main" className="flex-1">
           {children}
         </main>

@@ -1,8 +1,8 @@
 /** The site's pages. Everything lives under /explore, as on the Lofoten site; / redirects there (next.config.ts). */
 export const PAGES = {
   explore: "/explore",
-  scroll: "/explore/scroll",
-  playback: "/explore/playback",
+  /** The 3D flyover along the route (it was called Playback on the Lofoten site). */
+  flyover: "/explore/flyover",
 } as const;
 
 /**

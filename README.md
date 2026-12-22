@@ -3,16 +3,16 @@
 The hike from Chamonix to Zermatt, 10 days on foot (Aug 28 – Sep 6, 2027), as a map you can explore.
 Next.js 16 (App Router, all pages static) + TypeScript + Tailwind v4 + Mapbox GL JS.
 
-The look and the three views are ported from the Lofoten Long Crossing site, with an Alpine palette.
+The explorer and the Flyover (Playback on that site) are ported from the Lofoten Long Crossing site's My trip, with an Alpine palette.
+It shows the plan only: no photos, notes, Strava links or measured weather (those come after the trip).
 Only the trail is here for now: getting to Chamonix and home from Zermatt have been taken out.
 
 | Page | What it is |
 |---|---|
-| `/explore` | Route explorer: the whole hike on a full-screen map with a floating panel of the 10 days. Opening a day fits the map to it and shows its elevation, high point, where you sleep (booking status, room, meals, phone, address, website), its AllTrails link and a GPX download. |
-| `/explore/scroll` | The same hike as a story: scroll down the days and nights and the map follows, with a dot moving along the trail. |
-| `/explore/playback` | A 3D fly-through on satellite with terrain, day by day, with distance and climb counting up. |
+| `/explore` | Route explorer: the title and totals, then the 10 days as cards, beside a map (above them on a phone). Pointing at a card lights its day up on the map; opening it (`#day-3`) morphs the card into the day and frames it on the map, with its distance, climb, descent, high point, where you sleep (room, meals, phone, address, website, and its booking status until it's booked). The map offers Mono, Satellite and Topo (kept in the browser), 3D on the last two, full screen, and an elevation profile to scrub; full screen, a stay's marker (or its mark on the profile) opens a card about it. The Flyover opens in place, out of the map. |
+| `/explore/flyover` | The same 3D flyover as its own page (`?day=N` starts at a day), on Satellite or Topo, with Lofoten's play card (the day, its numbers, its profile to drag through, the ten days) and the route so far. |
 
-Everything lives under `/explore`, as on the Lofoten site. `/`, the old `/journey`, `/scroll` and `/playback` redirect there (`next.config.ts`).
+Everything lives under `/explore`, as on the Lofoten site. `/`, the old `/journey`, `/scroll`, `/explore/scroll` (the scroll story, removed as on the Lofoten site) redirect there; `/playback` and `/explore/playback` go to `/explore/flyover` (`next.config.ts`).
 
 ## Develop
 
@@ -54,17 +54,19 @@ stretches each day's elevation profile to the planned distance; the GPX is used 
 ## Where things live
 
 ```
-src/app/explore/             the three pages
+src/app/explore/             the explorer and the Flyover
 src/app/layout.tsx           the layout (header with the mi/km switch)
 src/data/trip.ts             the hike's numbers and stays
 src/lib/explore-data.ts      builds the explorer's data at build time (trip.ts + trail.json)
 src/lib/playback-tour-data.ts  builds the 3D playback's data
-src/components/explore/      explorer, scroll story, map, elevation chart, GPX download, theme (themes.ts)
-src/components/tour/         3D playback
+src/components/explore/      explorer (my-trip.tsx), its map (trip-map.tsx), base maps, elevation chart, GPX download, the Flyover in place
+src/components/tour/         the 3D Flyover and its cards (flyover-cards.tsx)
 src/components/units/        miles/feet ⇄ km/m (both are rendered; CSS hides one)
 ```
 
-Colours live in `src/components/explore/themes.ts` (the map and panel) and `src/app/globals.css` (the page).
+The explorer's colours are the `--lab-*` tokens in `src/components/explore/explore.css`; the route's one colour is in
+`trip-map.tsx` (and the Flyover's in `themes.ts`); Mono's map colours are in `base-maps.ts`. The total climb shown is
+`TRIP.totalAscentFt` in `src/data/trip.ts` (rounded; the days add up to 40,666 ft).
 
 ## Notes
 

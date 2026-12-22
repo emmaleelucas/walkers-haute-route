@@ -1,5 +1,5 @@
 import type { LngLat, RawPoint } from "@/components/explore/model";
-import { ALPINE } from "@/components/explore/themes";
+import { PLAYBACK_ROUTE_COLOR } from "@/components/explore/themes";
 import type { Tour, TourPoint, TourSegment } from "@/components/tour/model";
 import { exploreData, trail } from "@/lib/explore-data";
 
@@ -15,7 +15,7 @@ function metres(a: RawPoint, b: RawPoint) {
 }
 
 function build(): Tour {
-  const segments: TourSegment[] = exploreData.days.map((day, i) => {
+  const segments: TourSegment[] = exploreData.days.map((day) => {
     // Every other point (~50 m).
     const all = trail.points.filter((p) => p[4] === day.day);
     const pts = all.filter((_, j) => j % 2 === 0 || j === all.length - 1);
@@ -51,13 +51,15 @@ function build(): Tour {
     ]);
     return {
       day: day.day,
-      color: ALPINE.playbackDayColors[i % ALPINE.playbackDayColors.length],
+      color: PLAYBACK_ROUTE_COLOR,
       from: day.from,
       to: day.to,
       distance: day.distance,
       ascent: day.ascent,
       descent: day.descent,
       line,
+      date: day.date,
+      profile: day.profile.map((p) => [+(p[0] - day.span[0]).toFixed(3), p[1]] as [number, number]),
     };
   });
 
@@ -68,7 +70,8 @@ function build(): Tour {
     title: exploreData.title,
     totals: {
       distance: { km: sum((s) => s.distance.km), mi: sum((s) => s.distance.mi) },
-      ascent: { m: sum((s) => s.ascent.m), ft: sum((s) => s.ascent.ft) },
+      // The rounded total the explorer shows (TRIP.totalAscentFt); the running count stops there.
+      ascent: exploreData.totals.ascent,
     },
     segments,
     nights: exploreData.days.map((d) => ({ night: d.day, name: d.night.name, kind: d.night.kind, ll: d.night.ll })),

@@ -2,36 +2,30 @@
 
 import "mapbox-gl/dist/mapbox-gl.css";
 import type { GeoJSONSource, Map as MapboxMap, Marker } from "mapbox-gl";
-import { Pause, Play, SkipBack, SkipForward, X } from "lucide-react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { MAPBOX_TOKEN, hasMapboxToken } from "@/components/explore/mapbox";
-import { Distance, Elevation } from "@/components/units/units";
 import { PAGES } from "@/lib/paths";
+import { BASE_STYLE, PLAYBACK_BASES, PLAYBACK_BASE_KEY, storeBase, storedBase, type BaseMap } from "@/components/explore/base-maps";
+import { FlyoverCards } from "./flyover-cards";
 import { bearing, durationOf, sampleAt, type Tour, type TourNight, type TourSegment } from "./model";
 
-// The 3D playback: a chase camera follows a marker along the trail, one day at a time, on satellite imagery with
+// The 3D flyover (Playback on the Lofoten site): a chase camera follows a marker along the trail, one day at a time, on satellite imagery with
 // terrain. Covered route is drawn bright in its day's colour; what's ahead is faded. Stats count up as it goes.
 // It starts on its own and runs to the end; dragging the map pauses it. Ported from the Lofoten Long Crossing site.
+// ?day=N starts at that day. Opened in place from the explorer (`inline`, inline-playback.tsx), it starts from the view
+// of the explorer's map, grows out of its box and flies down; its way back flies out to that view and shrinks into it.
+// Satellite or Topo underneath, the reader's pick (kept in the browser).
 
 const PITCH = 62;
 /** How long to hold at the end of each segment, with its full stats showing, before moving on (ms). */
 const SEGMENT_PAUSE = 2000;
-/** Playback speeds; each scales both the movement and the pause between segments. */
-const SPEEDS = [
-  { value: 0.5, label: "0.5×", name: "Slow" },
-  { value: 1, label: "1×", name: "Normal" },
-  { value: 2, label: "2×", name: "Fast" },
-] as const;
 const WALK_ZOOM = 14.2;
 /** How far behind and ahead the camera looks to set its heading, in km. Wider = steadier. */
 const LOOK = [0.25, 0.6] as const;
 
 type Stats = { km: number; up: number; down: number };
-const FT = 3.28084;
-const MI = 1.609344;
 
 const featureOf = (s: TourSegment, coords: [number, number][]) => ({
   type: "Feature" as const,
@@ -40,8 +34,37 @@ const featureOf = (s: TourSegment, coords: [number, number][]) => ({
 });
 const lineOf = (s: TourSegment) => s.line.map((p) => [p[0], p[1]] as [number, number]);
 
-export function TourPlayer({ tour }: { tour: Tour }) {
+/** The view of the map Playback was opened from, and its box on screen (null: scrolled out of sight). */
+export type FromView = { center: [number, number]; zoom: number; bearing: number; pitch: number; box: { left: number; top: number; width: number; height: number } | null };
+export type InlineLaunch = { day: number | null; from: FromView; onClose: () => void };
+
+/** How long the layer takes to grow from the map's box, and to fly back out on the way back (ms). */
+const LAUNCH_GROW = 700;
+const LAUNCH_BACK = 1400;
+const insetOf = (b: FromView["box"]) => (b ? `inset(${b.top}px ${window.innerWidth - b.left - b.width}px ${window.innerHeight - b.top - b.height}px ${b.left}px round 20px)` : "inset(0px 0px 0px 0px round 0px)");
+const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Mapbox Standard Satellite's settings: landmarks on, road names and fuel stations off. */
+const SATELLITE_CONFIG = {
+  basemap: {
+    lightPreset: "day",
+    showPointOfInterestLabels: true,
+    densityPointOfInterestLabels: 5,
+    fuelingStationModePointOfInterestLabels: "none",
+    showTransitLabels: true,
+    showRoadLabels: false,
+    showPedestrianRoads: false,
+  },
+};
+const styleFor = (b: BaseMap) => BASE_STYLE[b as Exclude<BaseMap, "mono">].playback;
+const configFor = (b: BaseMap) => (BASE_STYLE[b as Exclude<BaseMap, "mono">].standard ? { config: SATELLITE_CONFIG } : {});
+
+export function TourPlayer({ tour, inline }: { tour: Tour; inline?: InlineLaunch }) {
   const router = useRouter();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const leaving = useRef(false);
+  const [base, setBase] = useState<BaseMap>("satellite");
+  const baseRef = useRef<BaseMap>("satellite");
   const slot = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MapboxMap | null>(null);
   const markerRef = useRef<Marker | null>(null);
@@ -56,6 +79,8 @@ export function TourPlayer({ tour }: { tour: Tour }) {
   const [stats, setStats] = useState<Stats>({ km: 0, up: 0, down: 0 });
   const [ready, setReady] = useState(false);
   const [speed, setSpeed] = useState<number>(1);
+  // At Zermatt: the finish card.
+  const [ended, setEnded] = useState(false);
   /** The loop reads the speed from here. */
   const speedRef = useRef(1);
   useEffect(() => {
@@ -65,7 +90,6 @@ export function TourPlayer({ tour }: { tour: Tour }) {
   const [nightEls, setNightEls] = useState<{ night: TourNight; el: HTMLElement }[]>([]);
 
   const segments = tour.segments;
-  const current = segments[seg];
 
   // Walking done before each day, for the whole-route stats.
   const before = useMemo(() => {
@@ -130,6 +154,7 @@ export function TourPlayer({ tour }: { tour: Tour }) {
       h.seg = i;
       h.km = km;
       h.finished = false;
+      setEnded(false);
       h.holdUntil = 0;
       h.moving = true;
       setSeg(i);
@@ -187,12 +212,87 @@ export function TourPlayer({ tour }: { tour: Tour }) {
     const h = head.current;
     h.playing = false;
     h.finished = true;
+    setEnded(true);
     setPlaying(false);
     drawDone(0, true);
     (map?.getSource("t-current") as GeoJSONSource | undefined)?.setData({ type: "FeatureCollection", features: [] } as never);
     map?.setPadding({ top: 0, bottom: 0, left: 0, right: 0 });
     map?.fitBounds(tour.bounds, { padding: 80, pitch: 45, bearing: 0, duration: 3000 });
   }, [drawDone, tour.bounds]);
+
+  // ---------- dragging through the day (the play card's profile) ----------
+  const wasPlaying = useRef(false);
+  const scrubStart = useCallback(() => {
+    const h = head.current;
+    if (h.moving) return;
+    wasPlaying.current = h.playing;
+    h.playing = false;
+    touched.current.any = true;
+  }, []);
+  const scrubTo = useCallback(
+    (km: number) => {
+      const map = mapRef.current;
+      const h = head.current;
+      if (!map || h.moving) return;
+      const s = segments[h.seg];
+      h.km = Math.max(0, Math.min(s.distance.km, km));
+      h.finished = false;
+      setEnded(false);
+      const p = drawHead(s, h.km);
+      showStats(h.km, p.up, p.down);
+      h.bearing = headingAt(s, h.km);
+      map.jumpTo({ center: p.ll, bearing: h.bearing, zoom: h.zoom, pitch: PITCH });
+    },
+    [segments, drawHead, showStats, headingAt],
+  );
+  const scrubEnd = useCallback(() => {
+    if (!wasPlaying.current) return;
+    wasPlaying.current = false;
+    head.current.playing = true;
+    setPlaying(true);
+  }, []);
+
+  // ---------- opened in place: the way in and out ----------
+
+  /** The layer fades in over the map it was opened from, then grows from that map's box to the whole screen. */
+  const reveal = () => {
+    const root = rootRef.current;
+    if (!root || !inline) return;
+    const still = reducedMotion();
+    root.animate([{ opacity: 0 }, { opacity: 1 }], { duration: still ? 200 : 260, easing: "ease-out", fill: "forwards" });
+    root.animate([{ clipPath: insetOf(inline.from.box) }, { clipPath: insetOf(null) }], { duration: still ? 0 : LAUNCH_GROW, delay: still ? 0 : 200, easing: "cubic-bezier(0.65, 0, 0.35, 1)", fill: "forwards" });
+  };
+
+  /** The way out: the camera flies back up to the view it came from, and the layer shrinks back into the map's box
+   *  and fades, leaving that map as it was. */
+  const leave = useCallback(() => {
+    if (!inline || leaving.current) return;
+    leaving.current = true;
+    head.current.playing = false;
+    setPlaying(false);
+    ++flyToken.current;
+    const root = rootRef.current;
+    const map = mapRef.current;
+    const back = reducedMotion() ? 0 : LAUNCH_BACK;
+    if (map) {
+      map.setTerrain(null);
+      map.flyTo({ ...inline.from, padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: back, essential: true });
+    }
+    if (!root) return inline.onClose();
+    root.animate([{ clipPath: insetOf(null) }, { clipPath: insetOf(inline.from.box) }], { duration: back * 0.8, delay: back * 0.2, easing: "cubic-bezier(0.65, 0, 0.35, 1)", fill: "forwards" });
+    const fade = root.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, delay: back, easing: "ease-in", fill: "forwards" });
+    fade.onfinish = () => inline.onClose();
+  }, [inline]);
+
+  /** Satellite or Topo underneath: the style.load handler draws the route again. */
+  const pickBase = (b: BaseMap) => {
+    const map = mapRef.current;
+    if (!map || b === baseRef.current) return;
+    baseRef.current = b;
+    setBase(b);
+    storeBase(PLAYBACK_BASE_KEY, b);
+    map.setStyle(styleFor(b), configFor(b) as never);
+  };
 
   // ---------- the map ----------
   useEffect(() => {
@@ -203,25 +303,23 @@ export function TourPlayer({ tour }: { tour: Tour }) {
     (async () => {
       const mapboxgl = (await import("mapbox-gl")).default;
       if (cancelled || !slot.current) return;
+      // Where it starts: the day asked for (inline, or ?day=N), else Day 1.
+      const want = inline ? inline.day : Number(new URLSearchParams(window.location.search).get("day")) || null;
+      const start = Math.max(0, segments.findIndex((s) => s.day === want));
+      head.current.seg = start;
+      setSeg(start);
+      const firstBase = storedBase(PLAYBACK_BASE_KEY, PLAYBACK_BASES);
+      baseRef.current = firstBase;
+      setBase(firstBase);
       const map = new mapboxgl.Map({
         container: slot.current,
         accessToken: MAPBOX_TOKEN,
-        style: "mapbox://styles/mapbox/standard-satellite",
-        config: {
-          // Landmarks on: peaks, lakes, viewpoints and the like at the densest setting.
-          // Road names and fuel stations stay off; they're clutter from up here.
-          basemap: {
-            lightPreset: "day",
-            showPointOfInterestLabels: true,
-            densityPointOfInterestLabels: 5,
-            fuelingStationModePointOfInterestLabels: "none",
-            showTransitLabels: true,
-            showRoadLabels: false,
-            showPedestrianRoads: false,
-          },
-        },
-        bounds: tour.bounds,
-        fitBoundsOptions: { padding: 60 },
+        style: styleFor(firstBase),
+        ...configFor(firstBase),
+        // Opened in place: the view of the map it was opened from, to fly down from.
+        ...(inline
+          ? { center: inline.from.center, zoom: inline.from.zoom, pitch: inline.from.pitch, bearing: inline.from.bearing }
+          : { bounds: tour.bounds, fitBoundsOptions: { padding: 60 } }),
         attributionControl: true,
         // On a phone the controls card spans the bottom; the logo fits under it on the left, not stacked on the right.
         logoPosition: window.innerWidth < 640 ? "bottom-left" : "bottom-right",
@@ -254,7 +352,8 @@ export function TourPlayer({ tour }: { tour: Tour }) {
         map.addSource("t-done", { type: "geojson", data: empty as never });
         map.addSource("t-current", { type: "geojson", data: empty as never });
 
-        const top = { slot: "top" } as { slot?: string };
+        // Standard styles put the route above the labels' layer; classic ones (Outdoors) have no slots.
+        const top = (BASE_STYLE[baseRef.current as Exclude<BaseMap, "mono">].standard ? { slot: "top" } : {}) as { slot?: string };
         const round = { "line-cap": "round", "line-join": "round" } as const;
         // What's ahead: faded day colours.
         map.addLayer({ id: "t-route-walk", type: "line", source: "t-route", layout: round, paint: { "line-color": ["get", "color"], "line-width": 3.5, "line-opacity": 0.45 }, ...top } as never);
@@ -302,6 +401,13 @@ export function TourPlayer({ tour }: { tour: Tour }) {
           map.addLayer({ id: `${src}-glow`, type: "line", source: src, layout: round, paint: { "line-color": ["get", "color"], "line-width": 12, "line-blur": 6, "line-opacity": 0.55 }, ...top } as never);
           map.addLayer({ id: `${src}-walk`, type: "line", source: src, layout: round, paint: { "line-color": ["get", "color"], "line-width": 5 }, ...top } as never);
         }
+        // A new base map: what's been covered is drawn again.
+        const h = head.current;
+        if (h.finished) drawDone(0, true);
+        else {
+          drawDone(h.seg);
+          drawHead(segments[h.seg], h.km);
+        }
       });
 
       // Dragging, rotating or zooming the map by hand pauses the playback, so the two don't fight.
@@ -314,10 +420,11 @@ export function TourPlayer({ tour }: { tour: Tour }) {
       map.once("load", () => {
         if (cancelled) return;
         setReady(true);
-        // Open on the whole hike, then fly down to the start and go.
+        if (inline) reveal();
+        // Open on the whole hike (or, in place, the explorer's view), then fly down to the start and go.
         setTimeout(() => {
           if (cancelled) return;
-          if (!touched.current.any) flyToSeg(0, 0, 4000);
+          if (!touched.current.any) flyToSeg(start, 0, inline ? 3000 : 4000);
           if (touched.current.paused) return;
           head.current.playing = true;
           setPlaying(true);
@@ -406,124 +513,71 @@ export function TourPlayer({ tour }: { tour: Tour }) {
         else play();
       } else if (e.key === "ArrowRight") step(1);
       else if (e.key === "ArrowLeft") step(-1);
-      else if (e.key === "Escape") router.push(PAGES.explore);
+      else if (e.key === "Escape") {
+        if (inline) leave();
+        else router.push(PAGES.explore);
+      }
     };
     window.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = prev;
       window.removeEventListener("keydown", onKey);
     };
-  }, [pause, play, step, router]);
+  }, [pause, play, step, router, inline, leave]);
 
   // ---------- numbers ----------
   const totalKm = before[seg].km + stats.km;
-  const totalUp = before[seg].up + stats.up;
-  const progress = current.distance.km > 0 ? Math.min(1, stats.km / current.distance.km) : 0;
+  // The total shown is rounded (TRIP.totalAscentFt): the running count stops there.
+  const totalUp = Math.min(tour.totals.ascent.m, before[seg].up + stats.up);
 
   if (!hasMapboxToken) {
     return <div className="fixed inset-0 z-[100] grid place-items-center bg-muted text-sm text-muted-foreground">Map needs NEXT_PUBLIC_MAPBOX_TOKEN</div>;
   }
 
   return (
-    <div className="fixed inset-0 z-[100] bg-zinc-900 text-zinc-950" role="region" aria-label={`${tour.title} playback`}>
+    <div
+      ref={rootRef}
+      className={`flyover fixed inset-0 z-[100] text-zinc-950 ${inline ? "bg-transparent" : "bg-zinc-900"}`}
+      style={inline ? { opacity: 0, clipPath: insetOf(inline.from.box) } : undefined}
+      role="region"
+      aria-label={`${tour.title} flyover`}
+    >
       {/* Mapbox sets the map element to position: relative, so it fills a positioned wrapper instead. */}
       <div className="absolute inset-0">
         <div ref={slot} className="h-full w-full" />
       </div>
       {nightEls.map(({ night, el }) => createPortal(<NightPin night={night} />, el, `night-${night.night}`))}
-      {!ready && <div className="pointer-events-none absolute inset-0 grid place-items-center text-sm text-white/70">Loading the map…</div>}
+      {!ready && !inline && <div className="pointer-events-none absolute inset-0 grid place-items-center text-sm text-white/70">Loading the map…</div>}
 
-      {/* Exit */}
-      <Link
-        href={PAGES.explore}
-        aria-label="Exit playback"
-        className="absolute top-4 left-4 grid size-12 place-items-center rounded-full bg-white shadow-lg transition hover:bg-zinc-100 sm:top-6 sm:left-6 sm:size-14"
-      >
-        <X className="size-6" aria-hidden />
-      </Link>
-
-      {/* Stats */}
-      <section
-        aria-label="Stats"
-        className="absolute top-4 right-4 w-[min(19rem,calc(100vw-6rem))] rounded-2xl bg-white/95 px-4 py-3 shadow-lg backdrop-blur sm:top-6 sm:right-6 sm:w-80 sm:px-5 sm:py-4"
-      >
-        <h2 className="text-[11px] font-semibold tracking-wide text-zinc-500 uppercase">Day {current.day}</h2>
-        <dl className="mt-1.5 grid grid-cols-3 gap-2">
-            <Stat label="Distance">
-              <Distance km={stats.km} mi={stats.km / MI} decimals={1} />
-            </Stat>
-            <Stat label="Gain">
-              <Elevation m={Math.round(stats.up)} ft={Math.round(stats.up * FT)} />
-            </Stat>
-            <Stat label="Loss">
-              <Elevation m={Math.round(stats.down)} ft={Math.round(stats.down * FT)} />
-            </Stat>
-          </dl>
-        <div className="my-3 h-px bg-zinc-200" />
-        <h2 className="text-[11px] font-semibold tracking-wide text-zinc-500 uppercase">Total route</h2>
-        <dl className="mt-1.5 grid grid-cols-2 gap-2">
-          <Stat label="Distance" of={<Distance {...tour.totals.distance} decimals={1} />}>
-            <Distance km={totalKm} mi={totalKm / MI} decimals={1} />
-          </Stat>
-          <Stat label="Elevation" of={<Elevation ft={tour.totals.ascent.ft} m={Math.round(tour.totals.ascent.m)} />}>
-            <Elevation m={Math.round(totalUp)} ft={Math.round(totalUp * FT)} />
-          </Stat>
-        </dl>
-      </section>
-
-      {/* Now playing */}
-      <section
-        aria-label="Playback controls"
-        className="absolute right-4 bottom-11 left-4 overflow-hidden rounded-2xl bg-white/95 shadow-lg backdrop-blur sm:right-auto sm:bottom-6 sm:left-6 sm:w-[34rem]"
-      >
-        <div className="flex items-center gap-3 px-4 py-3.5 sm:px-5 sm:py-4">
-          <div className="min-w-0 flex-1">
-            <p className="text-[15px] font-semibold sm:text-lg">{tour.title}</p>
-            <p className="text-sm text-zinc-600" aria-live="polite">
-              Day {current.day} · {current.from} → {current.to}
-            </p>
-          </div>
-          <div className="flex shrink-0 items-center gap-1">
-            <CtrlButton label="Previous day" onClick={() => step(-1)} disabled={seg === 0}>
-              <SkipBack className="size-5 fill-current" aria-hidden />
-            </CtrlButton>
-            <CtrlButton label={playing ? "Pause" : "Play"} onClick={playing ? pause : play} big>
-              {playing ? <Pause className="size-5 fill-current" aria-hidden /> : <Play className="size-5 translate-x-px fill-current" aria-hidden />}
-            </CtrlButton>
-            <CtrlButton label="Next day" onClick={() => step(1)} disabled={seg === segments.length - 1}>
-              <SkipForward className="size-5 fill-current" aria-hidden />
-            </CtrlButton>
-          </div>
-        </div>
-        <div className="flex items-center justify-between gap-3 border-t border-zinc-200 px-4 py-2 sm:px-5">
-          <span id="tour-speed" className="text-xs font-medium text-zinc-500">
-            Speed
-          </span>
-          <div role="radiogroup" aria-labelledby="tour-speed" className="flex gap-1 rounded-full bg-zinc-100 p-0.5">
-            {SPEEDS.map((o) => (
-              <button
-                key={o.value}
-                type="button"
-                role="radio"
-                aria-checked={speed === o.value}
-                title={o.name}
-                onClick={() => setSpeed(o.value)}
-                className={`rounded-full px-3 py-1 text-xs font-semibold tabular-nums transition ${
-                  speed === o.value ? "bg-zinc-950 text-white" : "text-zinc-600 hover:text-zinc-950"
-                }`}
-              >
-                {o.label}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="h-1 bg-zinc-200" aria-hidden>
-          <div className="h-full" style={{ width: `${progress * 100}%`, background: current.color }} />
-        </div>
-      </section>
+      {/* The cards (flyover-cards.tsx): the way back, the route so far, the day and its controls, the finish. */}
+      <FlyoverCards
+        tour={tour}
+        seg={seg}
+        stats={stats}
+        totalKm={totalKm}
+        totalUp={totalUp}
+        playing={playing}
+        ended={ended}
+        onPlay={play}
+        onPause={pause}
+        onStep={step}
+        onJumpDay={(i) => {
+          touched.current.any = true;
+          flyToSeg(i);
+        }}
+        speed={speed}
+        onSpeed={setSpeed}
+        onScrub={scrubTo}
+        onScrubStart={scrubStart}
+        onScrubEnd={scrubEnd}
+        base={base}
+        setBase={pickBase}
+        back={inline ? { label: inline.day ? `Day ${inline.day}` : "Explorer", onClick: leave } : { label: "Explorer", href: PAGES.explore }}
+      />
     </div>
   );
 }
+
 
 /** A small white triangle with a dark edge, for peaks (drawn once at 2× for sharp edges). */
 function peakIcon() {
@@ -560,37 +614,4 @@ function NightPin({ night }: { night: TourNight }) {
   );
 }
 
-function Stat({ label, children, of }: { label: string; children: ReactNode; of?: ReactNode }) {
-  return (
-    <div className="flex min-w-0 flex-col">
-      <dt className="order-2 text-xs text-zinc-500">
-        {label}
-        {of && (
-          <span className="block text-[11px] text-zinc-400">
-            of {of}
-          </span>
-        )}
-      </dt>
-      <dd className="order-1 text-lg leading-tight font-semibold whitespace-nowrap tabular-nums sm:text-xl">{children}</dd>
-    </div>
-  );
-}
 
-function CtrlButton({ label, onClick, disabled, big, children }: { label: string; onClick: () => void; disabled?: boolean; big?: boolean; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      disabled={disabled}
-      className={
-        big
-          ? "grid size-12 place-items-center rounded-full bg-zinc-950 text-white transition hover:bg-zinc-800"
-          : "grid size-10 place-items-center rounded-full transition hover:bg-zinc-100 disabled:opacity-30 disabled:hover:bg-transparent"
-      }
-    >
-      {children}
-    </button>
-  );
-}

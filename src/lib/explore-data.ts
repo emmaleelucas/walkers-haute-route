@@ -14,6 +14,13 @@ const MI = 1.609344;
 const r1 = (n: number) => Math.round(n * 10) / 10;
 const thin = <T,>(arr: T[], every: number) => arr.filter((_, i) => i % every === 0 || i === arr.length - 1);
 
+/** Where a day's track is highest. */
+function topOf(pts: RawPoint[]): LngLat {
+  let best = pts[0];
+  for (const p of pts) if ((p[2] ?? -Infinity) > (best[2] ?? -Infinity)) best = p;
+  return [best[0], best[1]];
+}
+
 function bboxOf(points: LngLat[]): [LngLat, LngLat] {
   let [w, s, e, n] = [180, 90, -180, -90];
   for (const [x, y] of points) {
@@ -54,7 +61,7 @@ function build(): ExploreData {
       distance: { km: r1(km), mi: d.mi },
       ascent: { m: Math.round(d.ascentFt / FT), ft: d.ascentFt },
       descent: { m: Math.round(d.descentFt / FT), ft: d.descentFt },
-      high: { ...d.high, m: Math.round(d.high.ft / FT) },
+      high: { ...d.high, m: Math.round(d.high.ft / FT), ll: topOf(pts) },
       span: [+start.toFixed(3), +hikeKm.toFixed(3)],
       night: { ...d.stay, ll: line.at(-1)! },
       alltrails: d.alltrails,
@@ -66,7 +73,6 @@ function build(): ExploreData {
 
   const sum = (f: (d: (typeof HIKE_DAYS)[number]) => number) => HIKE_DAYS.reduce((a, d) => a + f(d), 0);
   const mi = sum((d) => d.mi);
-  const up = sum((d) => d.ascentFt);
   const down = sum((d) => d.descentFt);
 
   return {
@@ -78,7 +84,8 @@ function build(): ExploreData {
     to: TRIP.to,
     totals: {
       distance: { km: r1(mi * MI), mi: r1(mi) },
-      ascent: { m: Math.round(up / FT), ft: up },
+      // The rounded figure from TRIP (the days sum to a few feet more), its metres to the nearest 10.
+      ascent: { m: Math.round(TRIP.totalAscentFt / FT / 10) * 10, ft: TRIP.totalAscentFt },
       descent: { m: Math.round(down / FT), ft: down },
     },
     days,

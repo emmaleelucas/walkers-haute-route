@@ -1,14 +1,13 @@
 /* 3D playback: the moving marker (a Mapbox marker, so it sits on the terrain). */
 
+/* A solid white dot with a thin clay outline (the route's colour), and a soft shadow so it stands off the ground. */
 .tour-marker {
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   border-radius: 9999px;
   background: #ffffff;
-  border: 5px solid var(--tour-color, #1f4e8c);
-  box-shadow:
-    0 0 0 3px rgb(255 255 255 / 0.5),
-    0 2px 8px rgb(0 0 0 / 0.45);
+  border: 2.5px solid var(--tour-color, #c8553d);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.45);
 }
 /* Where each night is: a small dot, labelled like the map's own place names. */
 .tour-night {

@@ -18,7 +18,8 @@ export type ExploreDay = {
   distance: { km: number; mi: number };
   ascent: { m: number; ft: number };
   descent: { m: number; ft: number };
-  high: { name?: string; ft: number; m: number };
+  /** The day's highest point: its name and height from src/data/trip.ts, where it is from the GPX (the top of its profile). */
+  high: { name?: string; ft: number; m: number; ll: LngLat };
   /** Km along the whole hike where the day starts and ends. */
   span: [number, number];
   /** Where the night is: the stay, and where the day's walking ends (the dot on the map). */

@@ -15,6 +15,10 @@ export type TourSegment = {
   ascent: { m: number; ft: number };
   descent: { m: number; ft: number };
   line: TourPoint[];
+  /** YYYY-MM-DD. */
+  date: string;
+  /** The day's elevation profile: [km into the day, metres up]. */
+  profile: [number, number][];
 };
 
 /** Where a night is spent: shown on the map with its name. */
