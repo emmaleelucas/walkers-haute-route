@@ -60,6 +60,9 @@
     opacity 0.3s,
     transform 0.2s;
 }
+[data-compact] .trip-night {
+  display: none;
+}
 .trip-night:hover {
   transform: scale(1.15);
 }

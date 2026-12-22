@@ -149,7 +149,6 @@ export function ElevationChart({
             <span aria-hidden className="pointer-events-none absolute border-l border-dashed opacity-70" style={{ borderColor: p.color, top: 18, bottom: `calc(${100 - yAt(p.k)}% + 3px)` }} />
             <button
               type="button"
-              title={p.title}
               aria-label={p.title}
               onClick={p.onClick}
               onPointerMove={(e) => e.stopPropagation()}

@@ -8,13 +8,13 @@
  * map's box and back (map-morph.ts). Below lg it's a short picture of the route that a tap opens full screen.
  *
  * In the page's box, a night's marker, its mark on the elevation profile, or a day's line opens that day beside the map.
- * Full screen, as on the Lofoten site, a night's marker or mark opens a card about that stay (StayCard), and a day's
- * line opens its day and a card about it (DayCard).
+ * Full screen, the map stays where it is: a night's marker or mark opens a card about that stay (StayCard), and a
+ * day's line lights up and opens a card about that day (DayCard), leaving the page as it was.
  */
 import "mapbox-gl/dist/mapbox-gl.css";
-import type { GeoJSONSource, Map as MapboxMap, Marker, Popup } from "mapbox-gl";
+import type { GeoJSONSource, Map as MapboxMap, Marker } from "mapbox-gl";
 import { AnimatePresence, motion } from "motion/react";
-import { BedDoubleIcon, ChevronDownIcon, ExternalLinkIcon, HouseIcon, LayersIcon, MapPinIcon, PhoneIcon, UtensilsCrossedIcon, XIcon, Maximize2Icon, Minimize2Icon, MinusIcon, PlusIcon, ScanIcon } from "lucide-react";
+import { BedDoubleIcon, ChevronDownIcon, ExternalLinkIcon, HouseIcon, LayersIcon, PhoneIcon, UtensilsCrossedIcon, XIcon, Maximize2Icon, Minimize2Icon, MinusIcon, PlusIcon, ScanIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ElevationChart, type ChartPeak, type ChartPin } from "./elevation-chart";
 import { BASE_LABEL, TRIP_BASES, TRIP_BASE_KEY, storeBase, storedBase, tripStyle, type BaseMap } from "./base-maps";
@@ -99,28 +99,25 @@ export function TripMap({
   /** The last framing, run again when the box changes size, until the reader moves the map by hand. */
   const refit = useRef<(() => void) | null>(null);
   const moved = useRef(false);
-  /** A night's marker: in the page's box, its day opens in the day card beside the map. Full screen, as on the Lofoten
-   *  site, its stay's card opens on the map, and the map flies there. */
+  /** A night's marker: in the page's box, its day opens in the day card beside the map. Full screen, its stay's card
+   *  opens on the map, and the map stays where it is. */
   const elev = profileOn && !compact;
   const pickNight = (n: number) => {
     if (!full) return onDay(n);
-    const d = data.days.find((x) => x.day === n);
-    if (!d || !drawn(map)) return;
     setDayCard(null);
     setStay(n);
-    map.flyTo({ center: d.night.ll, zoom: Math.max(map.getZoom(), 11.5), duration: 900, padding: narrow ? { top: 60, bottom: Math.round(map.getContainer().clientHeight * 0.5), left: 20, right: 20 } : { top: 60, bottom: elev ? ELEV_H + 40 : 60, left: 40, right: 400 } });
   };
-  /** A day's line, as on the Lofoten site: its day opens on the page; full screen, where the page is out of sight, the
-   *  day also shows in a card on the map. */
+  /** A day's line: in the page's box, its day opens beside the map. Full screen, only its card opens (the line lit), so
+   *  the map stays put and the page is as it was when full screen closes. */
   const pickDay = (n: number) => {
+    if (!full) return onDay(n);
     setStay(null);
-    if (full) setDayCard(n);
-    onDay(n);
+    setDayCard(n);
   };
   /**
    * A night's dot on the elevation profile: in the page's box, its day opens beside the map. Full screen, as on the
-   * Lofoten site, its stay's card opens on the map, and the map keeps its zoom, moving only if the stay is out of sight or under a card, and then just far
-   * enough to bring it into the clear part. Its marker pulses twice, so the eye finds it.
+   * Lofoten site, its stay's card opens on the map, and the map keeps its zoom, moving only if the stay is out of sight
+   * or under a card, and then just far enough to bring it into the clear part. Its marker pulses twice, so the eye finds it.
    */
   const pickNightOnProfile = (n: number) => {
     if (!full) return onDay(n);
@@ -159,7 +156,6 @@ export function TripMap({
     if (!el.current || !hasMapboxToken) return;
     let dead = false;
     let m: MapboxMap | null = null;
-    let popup: Popup | null = null;
     const markers: Marker[] = [];
     let ro: ResizeObserver | null = null;
     (async () => {
@@ -182,7 +178,6 @@ export function TripMap({
       });
       m.addControl(new mapboxgl.AttributionControl({ compact: true }), "bottom-right");
       if (process.env.NODE_ENV === "development") (window as unknown as { __tripMap?: MapboxMap }).__tripMap = m;
-      popup = new mapboxgl.Popup({ closeButton: false, closeOnClick: false, offset: 10, className: "explore-popup" });
 
       // Each style (the first, and each base map picked after): the route on top, and what was picked drawn again.
       m.on("style.load", () => {
@@ -198,12 +193,10 @@ export function TripMap({
         if (!p || !m) return;
         m.getCanvas().style.cursor = "pointer";
         setMapHover(p.day);
-        popup!.setLngLat(e.lngLat).setHTML(`<strong>Day ${p.day}</strong><br>${p.title}`).addTo(m);
       });
       m.on("mouseleave", "w-hit", () => {
         if (m) m.getCanvas().style.cursor = "";
         setMapHover(null);
-        popup!.remove();
       });
       m.on("click", "w-hit", (e) => {
         const p = propsOf(e.features?.[0]) as { day: number } | undefined;
@@ -217,8 +210,7 @@ export function TripMap({
         node.className = "trip-night";
         node.dataset.day = String(d.day);
         node.innerHTML = d.night.kind === "Hut" ? HUT_SVG : BED_SVG;
-        node.title = `Night ${d.day} · ${d.night.kind ? `${d.night.kind}: ` : ""}${d.night.name}`;
-        node.setAttribute("aria-label", node.title);
+        node.setAttribute("aria-label", `Night ${d.day} · ${d.night.kind ? `${d.night.kind}: ` : ""}${d.night.name}`);
         node.addEventListener("click", (e) => {
           e.stopPropagation();
           live.current.pickNight(d.day);
@@ -243,7 +235,6 @@ export function TripMap({
     return () => {
       dead = true;
       ro?.disconnect();
-      popup?.remove();
       markers.forEach((x) => x.remove());
       if (m) GONE.add(m);
       m?.remove();
@@ -305,10 +296,10 @@ export function TripMap({
   // ---------- lit up under the pointer: a day's card, or a day's line on the map ----------
   useEffect(() => {
     if (!drawn(map)) return;
-    const own = data.days.find((x) => x.day === mapHover);
+    const own = data.days.find((x) => x.day === (mapHover ?? (full ? dayCard : null)));
     const ls = hover ?? (own ? [own.line] : []);
     (map.getSource("w-hover") as GeoJSONSource | undefined)?.setData(lines(ls) as never);
-  }, [map, hover, mapHover, data, styleGen]);
+  }, [map, hover, mapHover, dayCard, full, data, styleGen]);
 
   // ---------- the high point under the pointer (the High point row, a day's card, or its dot on the profile): a black
   // dot on the map, as on the profile (its name is there, and in the row) ----------
@@ -323,7 +314,7 @@ export function TripMap({
       if (!alive || GONE.has(map)) return;
       const node = document.createElement("div");
       node.className = "trip-peak";
-      node.title = `${d.high.name ?? "High point"}, ${d.high.ft.toLocaleString("en-US")} ft`;
+      node.ariaLabel = `${d.high.name ?? "High point"}, ${d.high.ft.toLocaleString("en-US")} ft`;
       marker = new mapboxgl.Marker({ element: node }).setLngLat(d.high.ll).addTo(map);
     });
     return () => {
@@ -391,7 +382,8 @@ export function TripMap({
   }
 
   return (
-    <div ref={frame} className={full ? "fixed inset-0 z-[95] bg-[var(--lab-sea)]" : "absolute inset-0"}>
+    // data-compact: a phone's small picture of the route, too small for the stays' markers (they show full screen).
+    <div ref={frame} data-compact={compact || undefined} className={full ? "fixed inset-0 z-[95] bg-[var(--lab-sea)]" : "absolute inset-0"}>
       <div ref={inner} className="absolute inset-0">
         {/* Mapbox sets its container to position: relative, so it fills the positioned box around it. */}
         <div ref={el} className="h-full w-full" />
@@ -482,11 +474,6 @@ export function TripMap({
                   d={stayDay}
                   bottom={elev ? ELEV_H + 24 : 60}
                   onClose={() => setStay(null)}
-                  onDay={() => {
-                    setStay(null);
-                    onDay(stayDay.day);
-                    if (full) closeFull();
-                  }}
                 />
               )}
               {cardDay && !stayDay && <DayCard key="day" d={cardDay} bottom={elev ? ELEV_H + 24 : 60} onClose={() => setDayCard(null)} />}
@@ -535,7 +522,18 @@ const cardIn = {
   transition: { type: "spring", stiffness: 240, damping: 30 },
 } as const;
 
-/** A day's card on the full-screen map, after the Lofoten site's stretch card: its date, its route, and its numbers. */
+/** The map's cards (full screen): one slim strip across the map's width, just above the elevation card. */
+const STRIP = "absolute right-3 left-3 z-30 flex flex-wrap items-center gap-x-5 gap-y-2 sm:gap-y-2.5 rounded-[18px] bg-[var(--lab-card)] py-2.5 pr-11 pl-3.5 sm:py-3 sm:pr-12 sm:pl-4 font-sans text-[var(--lab-ink)] shadow-xl";
+
+function CloseButton({ onClose }: { onClose: () => void }) {
+  return (
+    <button type="button" aria-label="Close" onClick={onClose} className="absolute top-2.5 right-2.5 grid size-6 sm:top-3 sm:right-3 sm:size-7 place-items-center rounded-full bg-[var(--lab-chip)] transition-colors hover:bg-[var(--lab-chip-2)] sm:top-1/2 sm:-translate-y-1/2">
+      <XIcon className="size-3.5" />
+    </button>
+  );
+}
+
+/** A day's card: its date and route, then its numbers in a row (under them on a phone). */
 function DayCard({ d, bottom, onClose }: { d: ExploreDay; bottom: number; onClose: () => void }) {
   const tiles = [
     ["Distance", <Distance key="d" {...d.distance} decimals={1} />],
@@ -543,84 +541,67 @@ function DayCard({ d, bottom, onClose }: { d: ExploreDay; bottom: number; onClos
     ["Descent", <Elevation key="s" m={d.descent.m} ft={d.descent.ft} />],
   ] as const;
   return (
-    <motion.section {...cardIn} aria-label={`Day ${d.day}`} style={{ bottom, transformOrigin: "100% 100%" }} className="absolute right-3 z-30 w-[min(22rem,calc(100%-1.5rem))] rounded-[20px] bg-[var(--lab-card)] p-4 font-sans text-[var(--lab-ink)] shadow-xl">
-      <button type="button" aria-label="Close" onClick={onClose} className="absolute top-3 right-3 grid size-7 place-items-center rounded-full bg-[var(--lab-chip)] transition-colors hover:bg-[var(--lab-chip-2)]">
-        <XIcon className="size-3.5" />
-      </button>
-      <p className="text-xs text-[var(--lab-stone)]">
-        Day {d.day} – {dayFmt.format(new Date(`${d.date}T00:00:00Z`))}
-      </p>
-      <h3 className="pr-8 text-xl leading-tight font-light tracking-[-0.02em]">
-        {d.from} → {d.to}
-      </h3>
-      <dl className="mt-3 grid grid-cols-3 gap-1.5">
+    <motion.section {...cardIn} aria-label={`Day ${d.day}`} style={{ bottom, transformOrigin: "50% 100%" }} className={STRIP}>
+      <div className="min-w-0 flex-1 basis-56">
+        <p className="text-[11px] text-[var(--lab-stone)] sm:text-xs">
+          Day {d.day} – {dayFmt.format(new Date(`${d.date}T00:00:00Z`))}
+        </p>
+        <h3 className="truncate text-sm leading-tight sm:text-lg font-light tracking-[-0.02em]">
+          {d.from} → {d.to}
+        </h3>
+      </div>
+      <dl className="grid grid-cols-3 gap-1.5 max-sm:w-full sm:flex">
         {tiles.map(([label, v], i) => (
-          <div key={label} className={`rounded-[14px] px-2.5 py-2 ${i === 0 ? "bg-[var(--lab-accent)] text-white" : "bg-[var(--lab-chip)]"}`}>
-            <dt className={`text-[10px] tracking-[0.06em] uppercase ${i === 0 ? "opacity-85" : "text-[var(--lab-stone)]"}`}>{label}</dt>
-            <dd className="text-base leading-tight font-light whitespace-nowrap tabular-nums">{v}</dd>
+          <div key={label} className={`rounded-[12px] px-2 py-1 sm:px-2.5 sm:py-1.5 ${i === 0 ? "bg-[var(--lab-accent)] text-white" : "bg-[var(--lab-chip)]"}`}>
+            <dt className={`text-[9px] sm:text-[9.5px] tracking-[0.06em] uppercase ${i === 0 ? "opacity-85" : "text-[var(--lab-stone)]"}`}>{label}</dt>
+            <dd className="text-[13px] leading-tight sm:text-sm whitespace-nowrap tabular-nums">{v}</dd>
           </div>
         ))}
       </dl>
+      <CloseButton onClose={onClose} />
     </motion.section>
   );
 }
 
-/**
- * A stay's card on the map, after the Lofoten site's place card: bottom right (over the elevation card on a
- * phone), growing in from its corner. The night, the stay, its room and meals, how to reach it, its booking status
- * when it isn't booked yet, and the way to its day.
- */
-function StayCard({ d, bottom, onClose, onDay }: { d: ExploreDay; bottom: number; onClose: () => void; onDay: () => void }) {
+/** A stay's card: the night and the stay's name, its room and meals (and booking status, if it isn't booked yet), and
+ *  how to reach it. */
+function StayCard({ d, bottom, onClose }: { d: ExploreDay; bottom: number; onClose: () => void }) {
   const s = d.night;
   const Icon = s.kind === "Hut" ? HouseIcon : BedDoubleIcon;
+  const chip = "inline-flex items-center gap-1 rounded-full bg-[var(--lab-chip)] px-2 py-0.5 sm:px-2.5";
   return (
-    <motion.section
-      aria-label={s.name}
-      initial={{ opacity: 0, scale: 0.94, y: 10 }}
-      animate={{ opacity: 1, scale: 1, y: 0 }}
-      exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.15 } }}
-      transition={{ type: "spring", stiffness: 240, damping: 30 }}
-      style={{ bottom, transformOrigin: "100% 100%" }}
-      className="absolute right-3 z-30 w-[min(22rem,calc(100%-1.5rem))] rounded-[20px] bg-[var(--lab-card)] p-4 font-sans text-sm text-[var(--lab-ink)] shadow-xl"
-    >
-      <button type="button" aria-label="Close" onClick={onClose} className="absolute top-3 right-3 grid size-7 place-items-center rounded-full bg-[var(--lab-chip)] transition-colors hover:bg-[var(--lab-chip-2)]">
-        <XIcon className="size-3.5" />
-      </button>
-      <p className="text-xs text-[var(--lab-stone)]">
-        Night {d.day} · {dayFmt.format(new Date(`${d.date}T00:00:00Z`))}
-      </p>
-      <div className="mt-1 flex items-center gap-2.5 pr-8">
-        <span className="grid size-7 shrink-0 place-items-center rounded-full bg-[var(--lab-accent)] text-white">
-          <Icon className="size-3.5" aria-hidden />
+    <motion.section {...cardIn} aria-label={s.name} style={{ bottom, transformOrigin: "50% 100%" }} className={`${STRIP} text-sm`}>
+      <div className="flex min-w-0 flex-1 basis-56 items-center gap-2.5">
+        <span className="grid size-7 shrink-0 sm:size-8 place-items-center rounded-full bg-[var(--lab-accent)] text-white">
+          <Icon className="size-4" aria-hidden />
         </span>
-        <h3 className="text-xl leading-tight font-light tracking-[-0.02em]">{s.name}</h3>
+        <div className="min-w-0">
+          <p className="text-[11px] text-[var(--lab-stone)] sm:text-xs">
+            Night {d.day} · {dayFmt.format(new Date(`${d.date}T00:00:00Z`))}
+          </p>
+          <h3 className="truncate text-sm leading-tight sm:text-lg font-light tracking-[-0.02em]">{s.name}</h3>
+        </div>
       </div>
-      <p className="mt-2 flex flex-wrap gap-1.5 text-xs">
-        {s.kind && <span className="rounded-full bg-[var(--lab-chip)] px-2.5 py-0.5">{s.kind}</span>}
+      <div className="flex flex-wrap items-center gap-1 text-[11px] sm:gap-1.5 sm:text-xs">
+        {s.kind && <span className={chip}>{s.kind}</span>}
         {s.room && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-[var(--lab-chip)] px-2.5 py-0.5">
+          <span className={chip}>
             <BedDoubleIcon className="size-3" aria-hidden />
             {s.room}
           </span>
         )}
         {s.meals && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-[var(--lab-chip)] px-2.5 py-0.5">
+          <span className={chip}>
             <UtensilsCrossedIcon className="size-3" aria-hidden />
             {s.meals}
           </span>
         )}
-        {needsBooking(s.status) && <span className="rounded-full bg-[var(--lab-accent)]/12 px-2.5 py-0.5 font-medium text-[#9c3a26]">{s.status}</span>}
-      </p>
-      {(s.address || s.phone || s.url) && (
-        <div className="mt-3 space-y-1.5 border-t border-[var(--lab-chip)] pt-3 text-[var(--lab-stone)]">
-          {s.address && (
-            <p className="flex items-start gap-1.5">
-              <MapPinIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden />
-              {s.address}
-            </p>
-          )}
+        {needsBooking(s.status) && <span className="rounded-full bg-[var(--lab-accent)]/12 px-2 py-0.5 sm:px-2.5 font-medium text-[#9c3a26]">{s.status}</span>}
+      </div>
+      {(s.phone || s.url) && (
+        <div className="flex items-center gap-3 text-[11px] text-[var(--lab-stone)] sm:text-xs">
           {s.phone && (
-            <a href={`tel:${s.phone.replace(/\s/g, "")}`} className="flex items-center gap-1.5 hover:text-[var(--lab-link)]">
+            <a href={`tel:${s.phone.replace(/\s/g, "")}`} className="inline-flex items-center gap-1 whitespace-nowrap hover:text-[var(--lab-link)]">
               <PhoneIcon className="size-3.5 shrink-0" aria-hidden />
               <span className="tabular-nums">{s.phone}</span>
             </a>
@@ -633,9 +614,7 @@ function StayCard({ d, bottom, onClose, onDay }: { d: ExploreDay; bottom: number
           )}
         </div>
       )}
-      <button type="button" onClick={onDay} className="mt-3 w-full rounded-full bg-[var(--lab-ink)] px-4 py-2 font-medium text-[var(--lab-on-ink)] transition-colors hover:bg-[var(--lab-accent)]">
-        Day {d.day}: {d.from} → {d.to}
-      </button>
+      <CloseButton onClose={onClose} />
     </motion.section>
   );
 }
