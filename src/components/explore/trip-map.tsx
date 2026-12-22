@@ -2,7 +2,8 @@
 /*
  * The route explorer's map, after the Lofoten site's My trip map (themed-map.tsx, Dec 2026): the whole hike in one
  * colour on a quiet "Mono" base (or Satellite or Topo, the reader's pick, kept in the browser), with a round marker
- * where each night is. The page steers it: `focus` (an open day) frames that day and fades the rest; `hover` (a day's
+ * where each night is. The page steers it: `focus` (an open day) frames that day, fades the rest and leaves only that
+ * night's marker; `hover` (a day's
  * card under the pointer) lights its line up without moving the map. Each day's line and night marker can be clicked
  * (onDay). Along the foot an elevation profile to scrub, a dot following on the route. Full screen morphs out of the
  * map's box and back (map-morph.ts). Below lg it's a short picture of the route that a tap opens full screen.
@@ -15,7 +16,7 @@ import "mapbox-gl/dist/mapbox-gl.css";
 import type { GeoJSONSource, Map as MapboxMap, Marker } from "mapbox-gl";
 import { AnimatePresence, motion } from "motion/react";
 import { BedDoubleIcon, ChevronDownIcon, ExternalLinkIcon, HouseIcon, LayersIcon, MapPinIcon, PhoneIcon, UtensilsCrossedIcon, XIcon, Maximize2Icon, Minimize2Icon, MinusIcon, PlusIcon, ScanIcon } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ElevationChart, type ChartPeak, type ChartPin } from "./elevation-chart";
 import { BASE_LABEL, TRIP_BASES, TRIP_BASE_KEY, storeBase, storedBase, tripStyle, type BaseMap } from "./base-maps";
 import { useMapMorph } from "./map-morph";
@@ -97,8 +98,15 @@ export function TripMap({
   // The open day's high point under the pointer on its profile.
   const [peakHover, setPeakHover] = useState(false);
   /** The last framing, run again when the box changes size, until the reader moves the map by hand. */
-  const refit = useRef<(() => void) | null>(null);
+  const refit = useRef<((duration: number) => void) | null>(null);
   const moved = useRef(false);
+  /** When it last went in or out of full screen. */
+  const fullAt = useRef(-Infinity);
+  /** The camera's tilt: 3D's, or flat. */
+  const tilt = useRef(0);
+  /** The base map asked for last: an earlier one still loading gives way to it. */
+  const asked = useRef<BaseMap | null>(null);
+  const picker = useRef<HTMLDivElement>(null);
   /** A night's marker: in the page's box, its day opens in the day card beside the map. Full screen, its stay's card
    *  opens on the map, and the map stays where it is. */
   const elev = profileOn && !compact;
@@ -146,6 +154,8 @@ export function TripMap({
   if (cardKey !== `${full}-${focus}`) {
     const fullChanged = !cardKey.startsWith(`${full}-`);
     setCardKey(`${full}-${focus}`);
+    // The map moves under a still pointer: what it was over isn't any more.
+    if (mapHover !== null) setMapHover(null);
     if (stay !== null) setStay(null);
     if (dayCard !== null && (fullChanged || dayCard !== focus)) setDayCard(null);
   }
@@ -191,6 +201,8 @@ export function TripMap({
       m.on("mousemove", "w-hit", (e) => {
         const p = propsOf(e.features?.[0]) as { day: number; title: string } | undefined;
         if (!p || !m) return;
+        // A tap on a touch screen sends this too, with no leaving after it: the line would stay lit.
+        if (!window.matchMedia("(hover: hover)").matches) return;
         m.getCanvas().style.cursor = "pointer";
         setMapHover(p.day);
       });
@@ -228,7 +240,8 @@ export function TripMap({
       for (const ev of ["dragstart", "zoomstart", "rotatestart", "pitchstart"] as const) m.on(ev, (e) => void ((e as { originalEvent?: Event }).originalEvent && (moved.current = true)));
       ro = new ResizeObserver(() => {
         m?.resize();
-        if (!moved.current) refit.current?.();
+        // In or out of full screen, the morph and the framing below see to the view.
+        if (!moved.current && performance.now() - fullAt.current > 700) refit.current?.(0);
       });
       ro.observe(el.current);
     })();
@@ -260,38 +273,54 @@ export function TripMap({
     };
   }, [full]);
 
-  // ---------- what's picked: the open day, framed; the rest faded ----------
-  const wasFull = useRef(full);
-  const framed = useRef(false);
+  // ---------- what's picked: the open day's line at full strength, the rest faded, and only its own night's marker ----------
   useEffect(() => {
+    // Not the night before's too, where the day starts: only where we sleep that day.
+    el.current?.querySelectorAll<HTMLElement>(".trip-night").forEach((n) => n.toggleAttribute("data-off", focus !== null && Number(n.dataset.day) !== focus));
     if (!drawn(map)) return;
-    const firstTime = !framed.current;
-    framed.current = true;
-    map.resize();
-    const closed = wasFull.current && !full;
-    wasFull.current = full;
     const d = data.days.find((x) => x.day === focus);
     map.setPaintProperty("w-route", "line-opacity", d ? DIM : 1);
     map.setPaintProperty("w-casing", "line-opacity", d ? DIM : 1);
     (map.getSource("w-pick") as GeoJSONSource | undefined)?.setData(lines(d ? [d.line] : []) as never);
-    // The other nights' markers fade.
-    el.current?.querySelectorAll<HTMLElement>(".trip-night").forEach((n) => {
-      if (d && Number(n.dataset.day) !== d.day) n.setAttribute("data-dim", "");
-      else n.removeAttribute("data-dim");
-    });
-    // Back from full screen, the morph has already brought it to the view it had in its box.
-    if (closed) return void map.triggerRepaint();
+  }, [map, focus, data, styleGen]);
+
+  // ---------- the framing: a day opened (or closed) is framed. Full screen, or the elevation card folded, only reframes
+  // a map the reader hasn't moved; a new base map never does ----------
+  const wasFull = useRef(full);
+  const movedInBox = useRef(false);
+  const framed = useRef<{ map: MapboxMap; focus: number | null } | null>(null);
+  // Noted before the box's new size is reported, so that report doesn't refit over the morph.
+  useLayoutEffect(() => {
+    fullAt.current = performance.now();
+  }, [full]);
+  useEffect(() => {
+    if (!map || GONE.has(map)) return;
+    const firstTime = framed.current?.map !== map;
+    const newDay = framed.current?.focus !== focus;
+    framed.current = { map, focus };
+    const opened = full && !wasFull.current;
+    const closed = !full && wasFull.current;
+    wasFull.current = full;
+    if (opened) movedInBox.current = moved.current;
+    map.resize();
+    const d = data.days.find((x) => x.day === focus);
     const fit = (duration: number) => {
-      const opts = { padding: pad, duration, pitch: three ? 50 : 0 };
+      const opts = { padding: pad, duration, pitch: tilt.current };
       if (d) map.fitBounds(d.bounds, { ...opts, maxZoom: 13.5 });
       else map.fitBounds(data.bounds, opts);
     };
+    refit.current = fit;
+    // Back from full screen, the morph has already brought it to the view it had in its box. (Framed again if the reader
+    // hadn't moved it there: nothing to see, unless full screen opened before the map was ready or its card was folded.)
+    if (closed && !newDay) {
+      moved.current = movedInBox.current;
+      if (!moved.current) fit(300);
+      return void map.triggerRepaint();
+    }
+    if (!firstTime && !newDay && moved.current) return;
     moved.current = false;
-    refit.current = () => fit(0);
     fit(firstTime ? 0 : 900);
-    // styleGen: drawn again on a new base map. three: its pitch is kept, not refitted.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map, focus, data, full, pad, styleGen]);
+  }, [map, focus, data, full, pad]);
 
   // ---------- lit up under the pointer: a day's card, or a day's line on the map ----------
   useEffect(() => {
@@ -336,19 +365,45 @@ export function TripMap({
     if (!drawn(map)) return;
     const on = three && base !== "mono";
     map.setTerrain(on ? { source: "w-dem", exaggeration: 1.3 } : null);
-    map.easeTo({ pitch: on ? 55 : 0, duration: 800 });
+    tilt.current = on ? 55 : 0;
+    // Only when it changes: easing to the tilt it has cut short whatever move was under way.
+    if (Math.abs(map.getPitch() - tilt.current) > 0.5) map.easeTo({ pitch: tilt.current, duration: 800 });
   }, [map, three, base, styleGen]);
+
+  /** The zoom buttons are the reader's move too, so nothing refits over it; the frame button takes it back. */
+  const zoom = (by: 1 | -1) => {
+    moved.current = true;
+    if (by > 0) map?.zoomIn();
+    else map?.zoomOut();
+  };
+  const reframe = () => {
+    moved.current = false;
+    refit.current?.(800);
+  };
 
   async function pickBase(b: BaseMap) {
     setPickerOpen(false);
+    asked.current = b;
     if (!map || b === baseRef.current) return;
     const style = await tripStyle(b).catch(() => null);
-    if (!style) return;
+    if (!style || asked.current !== b || GONE.has(map)) return;
     baseRef.current = b;
     setBase(b);
     storeBase(TRIP_BASE_KEY, b);
-    map.setStyle(style as string);
+    // diff: false, always a fresh style. Mono and Topo are both Mapbox Outdoors, so by default Mapbox patches one into the
+    // other: that drops the route (it isn't in either) and never says the style has loaded, so it wasn't drawn again.
+    map.setStyle(style as string, { diff: false } as never);
   }
+
+  // The base map menu closes with a press anywhere else.
+  useEffect(() => {
+    if (!pickerOpen) return;
+    const away = (e: PointerEvent) => {
+      if (!picker.current?.contains(e.target as Node)) setPickerOpen(false);
+    };
+    window.addEventListener("pointerdown", away, true);
+    return () => window.removeEventListener("pointerdown", away, true);
+  }, [pickerOpen]);
 
   const picked = data.days.find((d) => d.day === focus);
   // As on the Lofoten site: with a day open, the profile is that day's alone, its ends named; else the whole hike.
@@ -383,7 +438,7 @@ export function TripMap({
 
   return (
     // data-compact: a phone's small picture of the route, too small for the stays' markers (they show full screen).
-    <div ref={frame} data-compact={compact || undefined} className={full ? "fixed inset-0 z-[95] bg-[var(--lab-sea)]" : "absolute inset-0"}>
+    <div ref={frame} data-compact={compact || undefined} style={{ "--map-foot": compact ? "0px" : elev ? `${ELEV_H + 12}px` : "52px" } as React.CSSProperties} className={full ? "fixed inset-0 z-[95] bg-[var(--lab-sea)]" : "absolute inset-0"}>
       <div ref={inner} className="absolute inset-0">
         {/* Mapbox sets its container to position: relative, so it fills the positioned box around it. */}
         <div ref={el} className="h-full w-full" />
@@ -401,7 +456,7 @@ export function TripMap({
               <button type="button" onClick={full ? closeFull : openFull} aria-label={full ? "Close full screen" : "Full screen"} title={full ? "Close full screen" : "Full screen"} className={MAP_BTN}>
                 {full ? <Minimize2Icon className="size-4" /> : <Maximize2Icon className="size-4" />}
               </button>
-              <div className="relative">
+              <div ref={picker} className="relative">
                 <button type="button" onClick={() => setPickerOpen((o) => !o)} aria-expanded={pickerOpen} aria-haspopup="menu" aria-label={`Base map: ${BASE_LABEL[base]}`} title="Base map" className={MAP_BTN}>
                   <LayersIcon className="size-4" />
                 </button>
@@ -423,14 +478,14 @@ export function TripMap({
                 </button>
               )}
               <div className="flex flex-col overflow-hidden rounded-full bg-white shadow-md">
-                <button type="button" aria-label="Zoom in" onClick={() => map?.zoomIn()} className="grid size-9 place-items-center transition hover:bg-[var(--lab-chip)]">
+                <button type="button" aria-label="Zoom in" onClick={() => zoom(1)} className="grid size-9 place-items-center transition hover:bg-[var(--lab-chip)]">
                   <PlusIcon className="size-4" />
                 </button>
-                <button type="button" aria-label="Zoom out" onClick={() => map?.zoomOut()} className="grid size-9 place-items-center transition hover:bg-[var(--lab-chip)]">
+                <button type="button" aria-label="Zoom out" onClick={() => zoom(-1)} className="grid size-9 place-items-center transition hover:bg-[var(--lab-chip)]">
                   <MinusIcon className="size-4" />
                 </button>
               </div>
-              <button type="button" aria-label={picked ? `Show all of Day ${picked.day}` : "Show the whole route"} title={picked ? `All of Day ${picked.day}` : "The whole route"} onClick={() => map?.fitBounds(picked ? picked.bounds : data.bounds, { padding: pad, maxZoom: 13.5, duration: 800 })} className={MAP_BTN}>
+              <button type="button" aria-label={picked ? `Show all of Day ${picked.day}` : "Show the whole route"} title={picked ? `All of Day ${picked.day}` : "The whole route"} onClick={reframe} className={MAP_BTN}>
                 <ScanIcon className="size-4" />
               </button>
             </div>

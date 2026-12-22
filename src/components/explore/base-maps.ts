@@ -81,11 +81,12 @@ function restyleLayer(layer: StyleLayer): Restyle {
 
 /** Mono, written into the style's JSON before Mapbox gets it (recolouring after it's drawn left it half drawn). */
 function restyleSpec<T extends { layers?: unknown[] }>(style: T): T {
-  const layers = ((style.layers ?? []) as StyleLayer[]).map((layer) => {
+  // What Mono doesn't show is left out altogether (most of the style), so there's less to load.
+  const layers = ((style.layers ?? []) as StyleLayer[]).flatMap((layer) => {
     const r = restyleLayer(layer);
-    if (!r) return layer;
-    if ("hide" in r) return { ...layer, layout: { ...layer.layout, visibility: "none" } };
-    return { ...layer, paint: { ...layer.paint, ...r.paint } };
+    if (!r) return [layer];
+    if ("hide" in r) return [];
+    return [{ ...layer, paint: { ...layer.paint, ...r.paint } }];
   });
   return { ...style, layers };
 }

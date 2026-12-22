@@ -34,7 +34,7 @@ export function useMapMorph(full: boolean, setFull: (full: boolean) => void) {
   const box = useRef<DOMRect | null>(null);
   const closing = useRef(false);
   // The map's view in its box, taken as it opens.
-  const view = useRef<{ center: [number, number]; zoom: number; bearing: number; pitch: number; padding: ReturnType<MapboxMap["getPadding"]> } | null>(null);
+  const view = useRef<{ center: [number, number]; zoom: number; bearing: number; padding: ReturnType<MapboxMap["getPadding"]> } | null>(null);
 
   const open = () => {
     box.current = frame.current?.getBoundingClientRect() ?? null;
@@ -42,7 +42,7 @@ export function useMapMorph(full: boolean, setFull: (full: boolean) => void) {
     const c = map?.getCenter();
     // Its padding too: a map's fit keeps the padding it framed with, so the same centre framed with full screen's
     // padding sat off, and the map jumped to its box's framing once it landed (Dec 17, 2026).
-    view.current = map && c ? { center: [c.lng, c.lat], zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch(), padding: map.getPadding() } : null;
+    view.current = map && c ? { center: [c.lng, c.lat], zoom: map.getZoom(), bearing: map.getBearing(), padding: map.getPadding() } : null;
     setFull(true);
   };
 

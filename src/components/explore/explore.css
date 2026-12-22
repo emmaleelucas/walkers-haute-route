@@ -44,7 +44,7 @@
   cursor: pointer;
 }
 
-/* Where each night is: a round clay marker with a hut or a bed; the other days' fade while one is open. */
+/* Where each night is: a round clay marker with a hut or a bed; with a day open, only its own shows. */
 .trip-night {
   display: grid;
   place-items: center;
@@ -56,18 +56,19 @@
   border: 2px solid #ffffff;
   box-shadow: 0 1px 4px rgb(0 0 0 / 0.35);
   cursor: pointer;
-  transition:
-    opacity 0.3s,
-    transform 0.2s;
+  /* Never transform: Mapbox places the marker with it, so easing it would trail the map. */
+  transition: scale 0.2s;
 }
+.trip-night[data-off],
 [data-compact] .trip-night {
   display: none;
 }
 .trip-night:hover {
-  transform: scale(1.15);
+  scale: 1.15;
 }
-.trip-night[data-dim] {
-  opacity: 0.45;
+/* Mapbox's logo and credits sit above the elevation card, not half under it. */
+.trip :is(.mapboxgl-ctrl-bottom-left, .mapboxgl-ctrl-bottom-right) {
+  bottom: var(--map-foot, 0px);
 }
 /* The start, named in a white pill beside its dot. */
 .trip-start {
