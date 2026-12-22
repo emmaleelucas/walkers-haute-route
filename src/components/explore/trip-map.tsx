@@ -10,7 +10,8 @@
  *
  * In the page's box, a night's marker, its mark on the elevation profile, or a day's line opens that day beside the map.
  * Full screen, the map stays where it is: a night's marker or mark opens a card about that stay (StayCard), and a
- * day's line lights up and opens a card about that day (DayCard), leaving the page as it was.
+ * day's line lights up and opens a card about that day (DayCard), leaving the page as it was. With a day open, the day
+ * tapped takes its place on the map and the profile (`shown`), so only one is ever picked.
  */
 import "mapbox-gl/dist/mapbox-gl.css";
 import type { GeoJSONSource, Map as MapboxMap, Marker } from "mapbox-gl";
@@ -95,7 +96,10 @@ export function TripMap({
   const [stay, setStay] = useState<number | null>(null);
   // Full screen: the day whose card is open (its line clicked on the map).
   const [dayCard, setDayCard] = useState<number | null>(null);
-  // The open day's high point under the pointer on its profile.
+  // The one day picked on the map: its line, night marker, profile and framing. Full screen with a day open, another
+  // day's card (or its stay's) takes over from the open day, so two days are never picked at once; closed, it's back.
+  const shown = full && focus !== null ? (dayCard ?? stay ?? focus) : focus;
+  // The picked day's high point under the pointer on its profile.
   const [peakHover, setPeakHover] = useState(false);
   /** The last framing, run again when the box changes size, until the reader moves the map by hand. */
   const refit = useRef<((duration: number) => void) | null>(null);
@@ -121,6 +125,9 @@ export function TripMap({
     if (!full) return onDay(n);
     setStay(null);
     setDayCard(n);
+    // The last day's profile goes with it, and what was marked from it.
+    setDot(null);
+    setPeakHover(false);
   };
   /**
    * A night's dot on the elevation profile: in the page's box, its day opens beside the map. Full screen, as on the
@@ -144,9 +151,9 @@ export function TripMap({
     const node = el.current?.querySelector<HTMLElement>(`.trip-night[data-day="${n}"]`);
     node?.animate([{ scale: "1" }, { scale: "1.45" }, { scale: "1" }], { duration: 520, iterations: 2, easing: "ease-in-out" });
   };
-  const live = useRef({ pickDay, focus, pickNight });
+  const live = useRef({ pickDay, shown, pickNight });
   useEffect(() => {
-    live.current = { pickDay, focus, pickNight };
+    live.current = { pickDay, shown, pickNight };
   });
   // Going in or out of full screen closes the cards; another day opened closes a stay's card, and a day's card that
   // isn't that day's.
@@ -273,16 +280,16 @@ export function TripMap({
     };
   }, [full]);
 
-  // ---------- what's picked: the open day's line at full strength, the rest faded, and only its own night's marker ----------
+  // ---------- what's picked: the day's line at full strength, the rest faded, and only its own night's marker ----------
   useEffect(() => {
     // Not the night before's too, where the day starts: only where we sleep that day.
-    el.current?.querySelectorAll<HTMLElement>(".trip-night").forEach((n) => n.toggleAttribute("data-off", focus !== null && Number(n.dataset.day) !== focus));
+    el.current?.querySelectorAll<HTMLElement>(".trip-night").forEach((n) => n.toggleAttribute("data-off", shown !== null && Number(n.dataset.day) !== shown));
     if (!drawn(map)) return;
-    const d = data.days.find((x) => x.day === focus);
+    const d = data.days.find((x) => x.day === shown);
     map.setPaintProperty("w-route", "line-opacity", d ? DIM : 1);
     map.setPaintProperty("w-casing", "line-opacity", d ? DIM : 1);
     (map.getSource("w-pick") as GeoJSONSource | undefined)?.setData(lines(d ? [d.line] : []) as never);
-  }, [map, focus, data, styleGen]);
+  }, [map, shown, data, styleGen]);
 
   // ---------- the framing: a day opened (or closed) is framed. Full screen, or the elevation card folded, only reframes
   // a map the reader hasn't moved; a new base map never does ----------
@@ -303,8 +310,9 @@ export function TripMap({
     wasFull.current = full;
     if (opened) movedInBox.current = moved.current;
     map.resize();
-    const d = data.days.find((x) => x.day === focus);
     const fit = (duration: number) => {
+      // The day picked when it runs: picking another one full screen doesn't move the map, but the frame button frames it.
+      const d = data.days.find((x) => x.day === live.current.shown);
       const opts = { padding: pad, duration, pitch: tilt.current };
       if (d) map.fitBounds(d.bounds, { ...opts, maxZoom: 13.5 });
       else map.fitBounds(data.bounds, opts);
@@ -325,14 +333,14 @@ export function TripMap({
   // ---------- lit up under the pointer: a day's card, or a day's line on the map ----------
   useEffect(() => {
     if (!drawn(map)) return;
-    const own = data.days.find((x) => x.day === (mapHover ?? (full ? dayCard : null)));
+    const own = data.days.find((x) => x.day === (mapHover ?? (full && shown === null ? dayCard : null)));
     const ls = hover ?? (own ? [own.line] : []);
     (map.getSource("w-hover") as GeoJSONSource | undefined)?.setData(lines(ls) as never);
-  }, [map, hover, mapHover, dayCard, full, data, styleGen]);
+  }, [map, hover, mapHover, dayCard, full, shown, data, styleGen]);
 
   // ---------- the high point under the pointer (the High point row, a day's card, or its dot on the profile): a black
   // dot on the map, as on the profile (its name is there, and in the row) ----------
-  const peakDay = peak ?? (peakHover ? focus : null);
+  const peakDay = peak ?? (peakHover ? shown : null);
   useEffect(() => {
     if (!drawn(map) || peakDay == null) return;
     const d = data.days.find((x) => x.day === peakDay);
@@ -405,7 +413,7 @@ export function TripMap({
     return () => window.removeEventListener("pointerdown", away, true);
   }, [pickerOpen]);
 
-  const picked = data.days.find((d) => d.day === focus);
+  const picked = data.days.find((d) => d.day === shown);
   // As on the Lofoten site: with a day open, the profile is that day's alone, its ends named; else the whole hike.
   const profile = useMemo(() => {
     if (!picked) return { points: data.profile, ends: [data.from, data.to] as [string, string] };

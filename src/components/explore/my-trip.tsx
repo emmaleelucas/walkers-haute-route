@@ -440,8 +440,9 @@ function DayView({ d, all, open, setPeak, morphId }: { d: ExploreDay; all: Explo
         <HighPoint d={d} setPeak={setPeak} />
         <StayCard d={d} />
       </motion.div>
-      {/* The days either side stay in view: wide, under the day's column; on a phone, pinned to the window's foot. */}
-      <motion.nav {...rise} aria-label="Other days" className="sticky bottom-3 z-10 grid shrink-0 grid-cols-2 gap-2 font-sans text-sm sm:gap-3 lg:static">
+      {/* The days either side stay in view: wide, under the day's column; on a phone, pinned to the window's foot
+          on a bar of the page's colour, edge to edge, so the cards don't show behind them. */}
+      <motion.nav {...rise} aria-label="Other days" className="sticky bottom-0 z-10 -mx-2 -mb-2 grid shrink-0 grid-cols-2 gap-2 bg-[var(--lab-paper)] p-2 font-sans text-sm sm:-mx-3 sm:-mb-3 sm:gap-3 sm:p-3 lg:static lg:m-0 lg:bg-transparent lg:p-0">
         {prev ? <PageCard dir="prev" label={`← Day ${prev.day}`} onClick={() => open(prev.day)} /> : <PageCard dir="prev" label={`← All ${n} days`} onClick={() => open(null)} />}
         {next ? <PageCard dir="next" label={`Day ${next.day} →`} onClick={() => open(next.day)} /> : <PageCard dir="next" label={`All ${n} days →`} onClick={() => open(null)} />}
       </motion.nav>
