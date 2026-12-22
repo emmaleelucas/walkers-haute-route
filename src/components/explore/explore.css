@@ -60,7 +60,7 @@
   transition: scale 0.2s;
 }
 .trip-night[data-off],
-[data-compact] .trip-night {
+[data-compact="hike"] .trip-night {
   display: none;
 }
 .trip-night:hover {

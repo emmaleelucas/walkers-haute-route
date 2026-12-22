@@ -166,7 +166,8 @@ export function TripMap({
     if (stay !== null) setStay(null);
     if (dayCard !== null && (fullChanged || dayCard !== focus)) setDayCard(null);
   }
-  const pad = useMemo(() => (compact ? { top: 20, right: 20, bottom: 20, left: 20 } : { top: 60, right: narrow ? 56 : 80, bottom: elev ? ELEV_H + 40 : 60, left: narrow ? 20 : 60 }), [compact, elev, narrow]);
+  // A phone's small picture of an open day keeps clear of the expand button, so the night's marker is never under it.
+  const pad = useMemo(() => (compact ? { top: 20, right: focus === null ? 20 : 64, bottom: 20, left: 20 } : { top: 60, right: narrow ? 56 : 80, bottom: elev ? ELEV_H + 40 : 60, left: narrow ? 20 : 60 }), [compact, elev, narrow, focus]);
 
   // ---------- the map, built once ----------
   useEffect(() => {
@@ -445,8 +446,9 @@ export function TripMap({
   }
 
   return (
-    // data-compact: a phone's small picture of the route, too small for the stays' markers (they show full screen).
-    <div ref={frame} data-compact={compact || undefined} style={{ "--map-foot": compact ? "0px" : elev ? `${ELEV_H + 12}px` : "52px" } as React.CSSProperties} className={full ? "fixed inset-0 z-[95] bg-[var(--lab-sea)]" : "absolute inset-0"}>
+    // data-compact: a phone's small picture of the route. The whole hike's is too small for the stays' markers (they show
+    // full screen); an open day's shows that night's.
+    <div ref={frame} data-compact={compact ? (shown === null ? "hike" : "day") : undefined} style={{ "--map-foot": compact ? "0px" : elev ? `${ELEV_H + 12}px` : "52px" } as React.CSSProperties} className={full ? "fixed inset-0 z-[95] bg-[var(--lab-sea)]" : "absolute inset-0"}>
       <div ref={inner} className="absolute inset-0">
         {/* Mapbox sets its container to position: relative, so it fills the positioned box around it. */}
         <div ref={el} className="h-full w-full" />
